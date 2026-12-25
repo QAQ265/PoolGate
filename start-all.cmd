@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 rem ===========================================================
-rem  Starts the four local services used by PoolGate:
+rem  Starts the three local services used by PoolGate:
 rem    Trae2API-Hub  :8791  (own console window)
 rem    CreditCheckin :8765  (minimised window, daily check-in web API)
 rem    PoolGate      :8790  (own console window)
@@ -32,5 +32,5 @@ echo [3/3] PoolGate :8790
 start "PoolGate" cmd /k python -B -u -m poolgate
 
 echo.
-echo Started. Open http://127.0.0.1:8790/ once all four are up.
+echo Started. Open http://127.0.0.1:8790/ once all three are up.
 endlocal

@@ -85,28 +85,10 @@
           "completion": 0.0
         }
       }
-    },
-    {
-      "name": "workbuddy",
-      "base_url": "http://127.0.0.1:7863",
-      "api_key": "填 workbuddy2api 的 api_key（config.json 里那把；没配就留空）",
-      "protocols": [
-        "openai"
-      ],
-      "quota": {
-        "kind": "workbuddy"
-      },
-      "weight": 1.0
     }
   ],
   "checkin": {
     "enabled": true,
     "base_url": "http://127.0.0.1:8765"
-  },
-  "workbuddy": {
-    "login_proxy_port": 8780,
-    "guard_enabled": true,
-    "guard_interval": 60,
-    "probe_interval": 900
   }
 }

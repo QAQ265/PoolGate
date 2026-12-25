@@ -1,7 +1,6 @@
 """PyInstaller 打包用的数据清单（目录式与单文件版共用）。
 
 随包带上的组件：
-  services\\workbuddy\\wb2api.exe      WorkBuddy 上游（Go 二进制，直接拷贝）
   services\\checkin\\CreditCheckin.exe  每日签到服务（直接拷贝）
   trae_src\\                            Trae 上游的**源码**与静态资源
 
@@ -19,15 +18,12 @@ def build_datas(spec_dir: Path) -> list:
     """返回 PyInstaller datas 列表。spec_dir 是 .spec 文件所在目录。"""
     root = spec_dir.parent
     trae_src = root / "trae2api-hub-main"
-    wb_src = root / "workbuddy2api"
     ci_exe = Path(r"D:\Everyday\credit\credit-checkin\dist\CreditCheckin.exe")
 
     datas = [
         (str(spec_dir / "poolgate" / "web"), "poolgate/web"),
         (str(spec_dir / "poolgate" / "translate"), "poolgate/translate"),
     ]
-    if wb_src.joinpath("wb2api.exe").is_file():
-        datas.append((str(wb_src / "wb2api.exe"), "services/workbuddy"))
     if ci_exe.is_file():
         datas.append((str(ci_exe), "services/checkin"))
 

@@ -4,7 +4,7 @@
 #   .\build-exe.ps1 -ConfigOnly  只重新生成 dist 里的配置（改了配置不用重打包时用）
 #
 # 产物：dist\PoolGate\PoolGate.exe（+ _internal 依赖目录）
-# 双击 PoolGate.exe 即可：自动拉起 Trae/WorkBuddy/签到三个后端、打开面板，
+# 双击 PoolGate.exe 即可：自动拉起 Trae/签到两个后端、打开面板，
 # 关掉窗口时后台进程会被 Windows Job Object 连带清掉。
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path

@@ -6,7 +6,7 @@
 
 - OpenAI 兼容 `/v1/chat/completions`、`/v1/models`，以及 Anthropic 兼容 `/v1/messages`
 - 多上游配置（`config.json` 的 `upstreams`），支持上游健康检查、失败熔断与额度池展示
-- Web 管理面板（默认 http://127.0.0.1:8790）：总览、模型列表、Key 管理、上游配置、用量、签到代理、WorkBuddy 账号守护（可选）
+- Web 管理面板（默认 http://127.0.0.1:8790）：总览、模型列表、Key 管理、上游配置、用量、签到代理
 - 模型上下文长度统一覆盖（`pool.context_window_override`）与模型名来源标注
 - 管理接口 `POST /admin/models/probe`：逐模型发最小请求检测连通性
 - 可选一体化打包脚本（PyInstaller，目录式 / 单文件）

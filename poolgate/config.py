@@ -111,22 +111,6 @@ class NotifyConfig:
 
 
 @dataclass(frozen=True)
-class WorkBuddyConfig:
-    """WorkBuddy 守护：账号文件目录、登录页本地代理端口、探测开关与节奏。
-
-    auth_dir 留空时按常见布局自动找（见 wbguard.default_auth_dir）。
-    """
-
-    auth_dir: str = ""
-    login_proxy_port: int = 8780
-    guard_enabled: bool = True
-    guard_interval: float = 60.0
-    # probe_interval 探活节奏（秒）：探活会真打一次上游（只读余额查询），
-    # 比 guard_interval 稀疏得多——guard_interval 是本地读状态，探活是网络请求。
-    probe_interval: float = 900.0
-
-
-@dataclass(frozen=True)
 class Config:
     host: str
     port: int
@@ -156,7 +140,6 @@ class Config:
     # 签到服务（credit-checkin）：统一面板通过它代理签到 API
     checkin_base_url: str
     checkin_enabled: bool
-    workbuddy: WorkBuddyConfig
     notify: NotifyConfig
     upstreams: tuple[Upstream, ...]
     keys: tuple[ClientKey, ...]
@@ -421,24 +404,6 @@ def parse(raw: object, source: Path) -> Config:
         raise ConfigError("checkin 必须是对象")
     checkin_base_url = _text(checkin_raw.get("base_url", "http://127.0.0.1:8765"), "checkin.base_url")
     checkin_enabled = _flag(checkin_raw.get("enabled"), "checkin.enabled", True)
-    wb_raw = raw.get("workbuddy") or {}
-    if not isinstance(wb_raw, dict):
-        raise ConfigError("workbuddy 必须是对象")
-    auth_dir = _text(wb_raw.get("auth_dir", ""), "workbuddy.auth_dir", allow_empty=True)
-    if auth_dir:
-        # 相对路径按配置文件所在目录解析：打包后配置与 EXE 同级，写 "data/workbuddy/auths" 即可
-        auth_path = Path(auth_dir)
-        if not auth_path.is_absolute():
-            auth_dir = str((source.parent / auth_path).resolve())
-    workbuddy = WorkBuddyConfig(
-        auth_dir=auth_dir,
-        login_proxy_port=int(_number(wb_raw.get("login_proxy_port", 8780),
-                                     "workbuddy.login_proxy_port", minimum=1)),
-        guard_enabled=_flag(wb_raw.get("guard_enabled"), "workbuddy.guard_enabled", True),
-        guard_interval=_number(wb_raw.get("guard_interval", 60), "workbuddy.guard_interval", minimum=5),
-        probe_interval=_number(wb_raw.get("probe_interval", 900), "workbuddy.probe_interval", minimum=30),
-    )
-
     return Config(
         host=_text(listen.get("host", "127.0.0.1"), "listen.host"),
         port=int(_number(listen.get("port", 8790), "listen.port", minimum=1)),
@@ -465,7 +430,6 @@ def parse(raw: object, source: Path) -> Config:
         admin_password_salt=admin_password_salt,
         checkin_base_url=checkin_base_url,
         checkin_enabled=checkin_enabled,
-        workbuddy=workbuddy,
         notify=_notify(raw.get("notify")),
         upstreams=upstreams,
         keys=keys,

@@ -4,7 +4,7 @@
 标准做法是 **Job Object**：
 
   1. 建一个 Job Object，给它设 ``JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE``；
-  2. 把所有子进程（Trae 上游 / wb2api / 签到服务）Assign 进这个 Job；
+  2. 把所有子进程（Trae 上游 / 签到服务）Assign 进这个 Job；
   3. 主进程退出时 Job 句柄被关闭，Windows **立刻**终止 Job 里的所有进程。
 
 为什么不用「记 pid 再逐个 kill」：那个方案在主进程被任务管理器强杀、或者关窗口
@@ -408,7 +408,7 @@ def seed_from() -> Path:
     """首次运行时从哪份现成安装拷贝账号数据。
 
     依次找：环境变量 → EXE 同级的上一级 → 再上一级 → 默认的开发目录。
-    找到含 workbuddy2api / trae2api-hub-main 的那个就用它。
+    找到含 trae2api-hub-main 的那个就用它。
     """
     env = os.environ.get("POOLGATE_SEED_DIR")
     candidates = []
@@ -417,7 +417,7 @@ def seed_from() -> Path:
     root = app_root()
     candidates.extend([root.parent, root.parent.parent, Path(r"D:\Everyday\apikey")])
     for candidate in candidates:
-        if (candidate / "workbuddy2api").is_dir() or (candidate / "trae2api-hub-main").is_dir():
+        if (candidate / "trae2api-hub-main").is_dir():
             return candidate
     return candidates[0]
 
@@ -431,14 +431,12 @@ def prepare_data_dir(data: Path, packaged: bool) -> None:
     if not packaged:
         return
     seed = seed_from()
-    seed_dir(data / "workbuddy", seed / "workbuddy2api", ("config.json", "auths"))
     seed_dir(data / "trae", seed / "trae2api-hub-main", ("accounts",))
     # 签到服务不用搬数据：它打包后固定用 %LOCALAPPDATA%\CreditCheckin 作数据目录
     # （同一台机器同一个用户，签到凭据自然跟着走），面板里点「获取凭据」还能从
     # 本机客户端现场取。
-    # 这些目录必须存在：wb2api 往 ./data/state.json 写状态、往 ./auths 放账号文件，
-    # 目录不存在时它不会自己建（只会报错退出）。
-    for sub in ("workbuddy/data", "workbuddy/auths", "trae/accounts", "trae/usage"):
+    # 这些目录必须存在：Trae 上游会往 ./accounts 放账号文件、往 ./usage 写账本。
+    for sub in ("trae/accounts", "trae/usage"):
         (data / sub).mkdir(parents=True, exist_ok=True)
 
 
@@ -625,21 +623,6 @@ def build_services(resources: Path, data: Path, packaged: bool,
             env={"PYTHONDONTWRITEBYTECODE": "1",
                  "TRAE_AGENT_V3_ALL": "1",
                  "POOLGATE_TRAE_SRC": str(dev)},
-        ))
-
-    # ---- WorkBuddy 上游 ----
-    if packaged:
-        wb_dir = data / "workbuddy"
-        wb_dir.mkdir(parents=True, exist_ok=True)
-        exe = resources / "services" / "workbuddy" / "wb2api.exe"
-        specs.append(ServiceSpec(
-            name="workbuddy", cmd=[str(exe), "-config", "config.json"], cwd=wb_dir, port=7863,
-        ))
-    else:
-        wb_dir = resources.parent / "workbuddy2api"
-        specs.append(ServiceSpec(
-            name="workbuddy", cmd=[str(wb_dir / "wb2api.exe"), "-config", "config.json"],
-            cwd=wb_dir, port=7863,
         ))
 
     # ---- 签到服务 ----

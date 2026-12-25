@@ -26,8 +26,6 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 
 from . import translate
 from . import upstream as up_client
-from . import wbguard
-from . import wbsync
 from .config import ClientKey, ConfigError, Upstream, load, parse, read_raw, write_raw
 from .keys import generate_key, hash_key, hash_password
 from .limits import Lease, SlotTimeout
@@ -306,40 +304,6 @@ async def _refresh_loop(pool: Pool) -> None:
             logger.exception("后台刷新上游快照失败")
 
 
-def _make_guard(config) -> "wbguard.WorkBuddyGuard | None":
-    """按配置建 WorkBuddy 守护对象。
-
-    没有 workbuddy 上游、或配置里把守护关了，就返回 None（面板上显示「未启用」）。
-    """
-    if not config.workbuddy.guard_enabled:
-        return None
-    upstream = next((u for u in config.upstreams
-                     if u.name == "workbuddy" or u.quota_kind == "workbuddy"), None)
-    if upstream is None:
-        return None
-    auth_dir = Path(config.workbuddy.auth_dir) if config.workbuddy.auth_dir else \
-        wbguard.default_auth_dir(config.source.parent)
-    return wbguard.WorkBuddyGuard(
-        upstream.base_url, upstream.api_key, auth_dir,
-        login_proxy_port=config.workbuddy.login_proxy_port,
-        probe_interval=config.workbuddy.probe_interval,
-        data_dir=config.source.parent / "data",
-    )
-
-
-async def _guard_loop(guard, interval: float) -> None:
-    """后台按节奏探测 WorkBuddy 账号：掉线就自愈，需要重登就在面板上提示。
-
-    起来就先探一次：启动后第一分钟就能看到真实状态，而不是等满一个周期。
-    """
-    while True:
-        try:
-            await asyncio.to_thread(guard.check)
-        except Exception:
-            logger.exception("WorkBuddy 守护探测失败")
-        await asyncio.sleep(max(5.0, interval))
-
-
 def _probe_one_model(up: Upstream, model_id: str, timeout: float = 40.0) -> dict:
     """给某个上游发一条最小对话请求，检测该模型此刻是否真的可用（面板「检测连通性」）。"""
     label = SOURCE_LABELS.get(up.name, up.name)
@@ -475,23 +439,10 @@ async def _checkin_bootstrap(config) -> None:
 
 def create_app(config_path: str | None = None) -> FastAPI:
     pool = Pool(load(config_path))
-    guard = _make_guard(pool.config)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         task = asyncio.create_task(_refresh_loop(pool))
-        guard_task = asyncio.create_task(_guard_loop(guard, pool.config.workbuddy.guard_interval)) \
-            if guard is not None else None
-        # WorkBuddy 桌面端登录态单向镜像到 wb2api auths：只让桌面端续期，
-        # 避免两边各自 refresh 轮换 refresh token 互相吊销（12153 死循环）。
-        wb_sync_task = None
-        wb_up = next((u for u in pool.config.upstreams
-                      if u.name == "workbuddy" or u.quota_kind == "workbuddy"), None)
-        if wb_up is not None:
-            wb_auth_dir = Path(pool.config.workbuddy.auth_dir) if pool.config.workbuddy.auth_dir else \
-                wbguard.default_auth_dir(pool.config.source.parent)
-            wb_sync_task = asyncio.create_task(wbsync.sync_loop(
-                wb_auth_dir, wb_api_base=wb_up.base_url, api_key=wb_up.api_key))
         # 签到服务若在跑，启动后自动补凭据 / 注册每日定时 / 补跑今天（见 _checkin_autoprov）
         checkin_task = asyncio.create_task(_checkin_bootstrap(pool.config))
         pool.notifier.start()
@@ -501,14 +452,6 @@ def create_app(config_path: str | None = None) -> FastAPI:
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
-            if guard_task is not None:
-                guard_task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await guard_task
-            if wb_sync_task is not None:
-                wb_sync_task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await wb_sync_task
             checkin_task.cancel()
             with suppress(asyncio.CancelledError):
                 await checkin_task
@@ -736,54 +679,6 @@ def create_app(config_path: str | None = None) -> FastAPI:
         except Exception as exc:
             return _error("openai", f"签到服务不可用：{exc}", 503, "api_error", "checkin_unavailable")
         return Response(content=raw, media_type=ctype.split(";")[0].strip(), status_code=status_code)
-
-    @app.get("/admin/workbuddy/status")
-    async def admin_wb_status(request: Request):
-        """WorkBuddy 账号守护状态：掉线了没、自愈了没、要不要重新扫码。
-
-        带 ?refresh=1 时先探一次再返回（面板上的「立即检测」按钮用）。
-        """
-        err = require_admin(request)
-        if err:
-            return err
-        if guard is None:
-            return {"state": "disabled", "reason_text": "守护未启用", "accounts": [], "events": []}
-        if request.query_params.get("refresh") in ("1", "true", "yes"):
-            await asyncio.to_thread(guard.check)
-        return await asyncio.to_thread(guard.status)
-
-    @app.post("/admin/workbuddy/refresh")
-    async def admin_wb_refresh(request: Request):
-        """手动强制刷新一次 token（RT 还活着时能直接把账号救回来）。"""
-        err = require_admin(request)
-        if err:
-            return err
-        if guard is None:
-            return _error("openai", "WorkBuddy 守护未启用", 503, "api_error")
-        payload, err = await _json_object(request)
-        if err:
-            return err
-        return await asyncio.to_thread(guard.refresh, str(payload.get("uid") or ""))
-
-    @app.post("/admin/workbuddy/login/start")
-    async def admin_wb_login_start(request: Request):
-        """发起扫码登录：生成设备流 state 与本地登录页地址。"""
-        err = require_admin(request)
-        if err:
-            return err
-        if guard is None:
-            return _error("openai", "WorkBuddy 守护未启用", 503, "api_error")
-        return await asyncio.to_thread(guard.start_login)
-
-    @app.post("/admin/workbuddy/login/poll")
-    async def admin_wb_login_poll(request: Request):
-        """轮询扫码结果：拿到 token 就写账号文件并让 wb2api 复活账号。"""
-        err = require_admin(request)
-        if err:
-            return err
-        if guard is None:
-            return _error("openai", "WorkBuddy 守护未启用", 503, "api_error")
-        return await asyncio.to_thread(guard.poll_login)
 
     @app.post("/admin/shutdown")
     async def admin_shutdown(request: Request):
