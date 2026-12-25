@@ -1,0 +1,112 @@
+{
+  "listen": {
+    "host": "127.0.0.1",
+    "port": 8790
+  },
+  "state_file": "data/state.json",
+  "admin": {
+    "token_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "notify": {
+    "min_interval": 3600,
+    "webhook": {
+      "url": "",
+      "headers": {}
+    },
+    "feishu": {
+      "url": ""
+    },
+    "email": {
+      "host": "",
+      "port": 465,
+      "username": "",
+      "password": "",
+      "from": "",
+      "to": [],
+      "ssl": true
+    }
+  },
+  "limits": {
+    "max_concurrency": 32,
+    "queue_timeout": 5
+  },
+  "pool": {
+    "refresh_seconds": 60,
+    "models_refresh_seconds": 600,
+    "context_window_override": 1000000,
+    "strategy": "quota_first",
+    "model_match": "loose",
+    "model_namespace": "prefix",
+    "failover_attempts": 2,
+    "prefer_native": true,
+    "quota_warn_ratio": 0.2,
+    "upstream_low_credits": 0,
+    "breaker_threshold": 5,
+    "breaker_cooldown": 30,
+    "pricing": {
+      "default": {
+        "prompt": 0.0,
+        "completion": 0.0
+      }
+    }
+  },
+  "keys": [
+    {
+      "name": "default",
+      "key_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "quota_credits": null,
+      "models": [
+        "*"
+      ],
+      "upstreams": [
+        "*"
+      ],
+      "model_quotas": {},
+      "max_concurrency": 0,
+      "rate_limit_per_minute": 0
+    }
+  ],
+  "upstreams": [
+    {
+      "name": "trae",
+      "base_url": "http://127.0.0.1:8791",
+      "api_key": "填 trae2api-hub 的 API Key（面板里创建的那把；上游没开鉴权就留空）",
+      "protocols": [
+        "openai"
+      ],
+      "quota": {
+        "kind": "trae"
+      },
+      "health_path": "/ping",
+      "weight": 1.0,
+      "rates": {
+        "default": {
+          "prompt": 0.0,
+          "completion": 0.0
+        }
+      }
+    },
+    {
+      "name": "workbuddy",
+      "base_url": "http://127.0.0.1:7863",
+      "api_key": "填 workbuddy2api 的 api_key（config.json 里那把；没配就留空）",
+      "protocols": [
+        "openai"
+      ],
+      "quota": {
+        "kind": "workbuddy"
+      },
+      "weight": 1.0
+    }
+  ],
+  "checkin": {
+    "enabled": true,
+    "base_url": "http://127.0.0.1:8765"
+  },
+  "workbuddy": {
+    "login_proxy_port": 8780,
+    "guard_enabled": true,
+    "guard_interval": 60,
+    "probe_interval": 900
+  }
+}

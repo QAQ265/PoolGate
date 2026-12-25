@@ -1,0 +1,13 @@
+# 运行时私有数据与产物（不要提交）
+config.json
+HANDOVER.md
+data/
+dist/
+build/
+build-onefile/
+__pycache__/
+*.pyc
+*.log
+OpenAI
+/_*.py
+/_*.cmd

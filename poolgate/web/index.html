@@ -1,0 +1,1811 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoolGate 控制台</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --accent: #4f46e5;
+    --accent-dark: #4338ca;
+    --ok: #16a34a;
+    --warn: #d97706;
+    --bad: #dc2626;
+    --sidebar: #0f172a;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .mono { font-family: ui-monospace, Consolas, "Courier New", monospace; }
+
+  /* 登录页 */
+  .login-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 20% 20%, #e0e7ff, transparent 45%),
+                radial-gradient(circle at 80% 80%, #cffafe, transparent 45%),
+                var(--bg);
+    padding: 24px;
+  }
+  .login-card {
+    width: min(400px, 100%);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 34px 30px 28px;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, .12);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .brand-badge {
+    width: 46px; height: 46px; border-radius: 13px;
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    color: #fff; font-weight: 800; font-size: 18px;
+    display: flex; align-items: center; justify-content: center;
+    letter-spacing: .5px;
+  }
+  .login-card h1 { margin: 4px 0 0; font-size: 22px; }
+  .login-card p { margin: 0; font-size: 13px; }
+  .error-text { color: var(--bad); font-size: 13px; min-height: 18px; }
+
+  /* 布局 */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 232px;
+    flex: 0 0 232px;
+    background: var(--sidebar);
+    color: #e2e8f0;
+    padding: 22px 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px; }
+  .brand .logo {
+    width: 38px; height: 38px; border-radius: 11px;
+    background: linear-gradient(135deg, #818cf8, #4f46e5);
+    color: #fff; font-weight: 800; font-size: 15px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .brand-name { font-weight: 700; font-size: 16px; color: #fff; }
+  .brand-sub { font-size: 11.5px; color: #94a3b8; }
+  #nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%; text-align: left;
+    padding: 10px 12px;
+    border: 0; border-radius: 10px;
+    background: transparent;
+    color: #cbd5e1;
+    font-size: 13.5px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background .15s, color .15s;
+  }
+  .nav-item:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+  .nav-item.active { background: var(--accent); color: #fff; font-weight: 600; }
+  .nav-item .ico { width: 18px; text-align: center; opacity: .9; }
+  .sidebar-foot { display: flex; flex-direction: column; gap: 10px; padding: 0 6px; }
+  .health-line { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #94a3b8; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; display: inline-block; flex: 0 0 9px; }
+  .dot.ok { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .2); }
+  .dot.bad { background: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, .2); }
+  .dot.warn { background: #f59e0b; }
+
+  .main { flex: 1; min-width: 0; padding: 24px 30px 60px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  .topbar h1 { margin: 0; font-size: 22px; letter-spacing: -.2px; }
+  .topbar-actions { display: flex; gap: 10px; align-items: center; }
+  .view { display: flex; flex-direction: column; gap: 16px; }
+
+  /* 卡片与网格 */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  }
+  .stat-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .stat-value { font-size: 25px; font-weight: 750; margin-top: 4px; letter-spacing: -.5px; }
+  .stat-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+  .section-title { font-size: 15px; font-weight: 700; margin: 6px 0 0; display: flex; align-items: center; gap: 8px; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+  .section-head .section-title { margin: 0; }
+
+  /* 徽章 */
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 9px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 650;
+    background: #e2e8f0; color: #475569; white-space: nowrap;
+  }
+  .badge.ok { background: #dcfce7; color: #15803d; }
+  .badge.warn { background: #fef3c7; color: #b45309; }
+  .badge.bad { background: #fee2e2; color: #b91c1c; }
+  .badge.accent { background: #e0e7ff; color: #4338ca; }
+  .badge.gray { background: #f1f5f9; color: #64748b; }
+
+  /* 表格 */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left; font-size: 11.5px; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .3px;
+    padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  td { padding: 10px 10px; border-bottom: 1px solid var(--line); font-size: 13px; vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: #f8fafc; }
+  .right { text-align: right; }
+  .empty { padding: 22px; text-align: center; color: var(--muted); font-size: 13px; }
+
+  /* 按钮与表单 */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border: 1px solid var(--line); background: #fff; color: var(--text);
+    padding: 8px 14px; border-radius: 9px; font-size: 13px; cursor: pointer;
+    font-family: inherit; font-weight: 550; white-space: nowrap;
+    transition: background .15s, border-color .15s, opacity .15s;
+  }
+  .btn:hover { background: #f8fafc; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-dark); }
+  .btn.danger { color: var(--bad); border-color: #fecaca; }
+  .btn.danger:hover { background: #fef2f2; }
+  .btn.small { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+  .btn.ghost { background: transparent; color: #cbd5e1; border-color: rgba(255, 255, 255, .18); }
+  .btn.ghost:hover { background: rgba(255, 255, 255, .08); }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .icon-btn { border: 0; background: transparent; font-size: 22px; line-height: 1; color: var(--muted); cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+  .icon-btn:hover { background: #f1f5f9; color: var(--text); }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field > label { font-size: 12px; color: var(--muted); font-weight: 650; }
+  .input, select.input, textarea.input {
+    width: 100%; padding: 9px 11px;
+    border: 1px solid var(--line); border-radius: 9px;
+    font-size: 13.5px; font-family: inherit; color: var(--text); background: #fff;
+  }
+  .input:focus { outline: 2px solid rgba(79, 70, 229, .25); border-color: var(--accent); }
+  textarea.input { resize: vertical; min-height: 74px; }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+  .form-grid .span-2 { grid-column: span 2; }
+  .check-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; min-height: 38px; }
+  .check-row label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--text); cursor: pointer; }
+  .hint { font-size: 12px; color: var(--muted); }
+
+  /* 上游卡片 */
+  .upstream-card { display: flex; flex-direction: column; gap: 14px; }
+  .upstream-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .upstream-name { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px 16px; }
+  .kv .k { font-size: 11.5px; color: var(--muted); }
+  .kv .v { font-size: 13.5px; font-weight: 600; margin-top: 1px; }
+  .progress { height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+  .progress > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #6366f1, #4f46e5); }
+  .progress.low > span { background: linear-gradient(90deg, #f59e0b, #d97706); }
+  .progress.empty > span { background: #ef4444; }
+
+  /* 提示条 */
+  .toast {
+    position: fixed; right: 22px; bottom: 22px; z-index: 200;
+    background: #0f172a; color: #fff; padding: 11px 16px;
+    border-radius: 10px; font-size: 13px; box-shadow: 0 12px 30px rgba(15, 23, 42, .25);
+    max-width: 420px;
+  }
+  .toast.bad { background: #b91c1c; }
+  .banner {
+    background: #eef2ff; border: 1px solid #c7d2fe; color: #3730a3;
+    border-radius: 11px; padding: 10px 14px; font-size: 13px;
+  }
+  .banner.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+
+  /* 对话框 */
+  dialog.dialog {
+    border: 0; border-radius: 16px; padding: 0;
+    width: min(640px, 94vw); max-height: 88vh;
+    box-shadow: 0 30px 80px rgba(15, 23, 42, .3);
+    color: var(--text); background: #fff;
+  }
+  dialog.dialog::backdrop { background: rgba(15, 23, 42, .45); }
+  .dialog-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px; border-bottom: 1px solid var(--line);
+  }
+  .dialog-head h2 { margin: 0; font-size: 16px; }
+  .dialog-body { padding: 18px 20px 20px; overflow-y: auto; max-height: calc(88vh - 60px); display: flex; flex-direction: column; gap: 14px; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+  .key-reveal {
+    background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px;
+    padding: 12px; word-break: break-all; font-size: 13px;
+  }
+
+  @media (max-width: 900px) {
+    .app { flex-direction: column; }
+    .sidebar { width: 100%; flex: none; height: auto; position: static; padding: 14px; gap: 12px; }
+    #nav { flex-direction: row; overflow-x: auto; }
+    .nav-item { white-space: nowrap; width: auto; }
+    .sidebar-foot { flex-direction: row; align-items: center; justify-content: space-between; }
+    .main { padding: 18px 16px 50px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="login-screen" class="login-screen hidden">
+  <form id="login-form" class="login-card">
+    <div class="brand-badge">PG</div>
+    <h1>PoolGate 控制台</h1>
+    <p class="muted" id="login-subtitle">把 Trae 与 WorkBuddy 的额度合并成一个池。用管理员账号进入。</p>
+    <div class="field">
+      <label for="login-username">用户名</label>
+      <input id="login-username" class="input" type="text" placeholder="用户名" autocomplete="username" required>
+    </div>
+    <div class="field">
+      <label for="login-password" id="login-password-label">密码</label>
+      <input id="login-password" class="input" type="password" placeholder="密码" autocomplete="current-password" required>
+    </div>
+    <div class="field hidden" id="login-confirm-field">
+      <label for="login-password2">确认密码</label>
+      <input id="login-password2" class="input" type="password" placeholder="再输入一次" autocomplete="new-password">
+    </div>
+    <button class="btn primary" type="submit" id="login-submit">进入控制台</button>
+    <details class="small muted" id="login-token-box" style="margin-top:10px">
+      <summary>用管理口令登录（兼容旧方式）</summary>
+      <div class="field" style="margin-top:8px">
+        <label for="login-token">管理口令</label>
+        <input id="login-token" class="input" type="password" placeholder="管理口令" autocomplete="off">
+      </div>
+      <button class="btn small" type="button" id="login-token-btn">用口令进入</button>
+    </details>
+    <div id="login-error" class="error-text"></div>
+  </form>
+</div>
+
+<div id="app" class="app hidden">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="logo">PG</span>
+      <div>
+        <div class="brand-name">PoolGate</div>
+        <div class="brand-sub">额度池控制台</div>
+      </div>
+    </div>
+    <nav id="nav">
+      <button class="nav-item active" data-page="overview"><span class="ico">◈</span>总览</button>
+      <button class="nav-item" data-page="upstreams"><span class="ico">⇄</span>上游配置</button>
+      <button class="nav-item" data-page="keys"><span class="ico">⚿</span>客户端 Key</button>
+      <button class="nav-item" data-page="usage"><span class="ico">▤</span>用量账本</button>
+      <button class="nav-item" data-page="models"><span class="ico">◇</span>模型列表</button>
+      <button class="nav-item" data-page="checkin"><span class="ico">✓</span>每日签到</button>
+      <button class="nav-item" data-page="guard"><span class="ico">⛨</span>账号守护</button>
+      <button class="nav-item" data-page="settings"><span class="ico">⚙</span>设置</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="health-line"><span id="health-dot" class="dot"></span><span id="health-text">连接中…</span></div>
+      <button id="logout-btn" class="btn ghost small" type="button">退出登录</button>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <h1 id="page-title">总览</h1>
+      <div class="topbar-actions">
+        <button id="refresh-btn" class="btn" type="button">刷新</button>
+      </div>
+    </header>
+    <div id="toast" class="toast hidden"></div>
+    <div id="view" class="view"></div>
+  </main>
+</div>
+
+<dialog id="dialog" class="dialog">
+  <div class="dialog-head">
+    <h2 id="dialog-title"></h2>
+    <button id="dialog-close" class="icon-btn" type="button" aria-label="关闭">×</button>
+  </div>
+  <div id="dialog-body" class="dialog-body"></div>
+</dialog>
+
+<script>
+"use strict";
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const PAGE_TITLES = {
+  overview: "总览",
+  upstreams: "上游配置",
+  keys: "客户端 Key",
+  usage: "用量账本",
+  models: "模型列表",
+  checkin: "每日签到",
+  guard: "账号守护",
+  settings: "设置",
+};
+
+const state = {
+  token: localStorage.getItem("poolgate_admin_token") || "",
+  page: "overview",
+  config: null,
+  snapshot: null,
+  keys: [],
+  usage: null,
+  models: [],
+  poolStats: null,
+  health: null,
+  checkin: null,
+  guard: null,
+  probeResults: {},
+  timer: null,
+};
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (ch) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
+  ));
+}
+
+function fmtNum(value, digits = 4) {
+  if (value === null || value === undefined || value === "" || Number.isNaN(Number(value))) return "—";
+  return Number(value).toLocaleString("zh-CN", { maximumFractionDigits: digits });
+}
+
+function fmtInt(value) {
+  const num = Number(value || 0);
+  return Number.isFinite(num) ? num.toLocaleString("zh-CN") : "0";
+}
+
+function fmtTime(ts) {
+  if (!ts) return "—";
+  const date = new Date(Number(ts) * 1000);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString("zh-CN", { hour12: false });
+}
+
+let toastTimer = null;
+function toast(message, kind = "ok") {
+  const el = $("#toast");
+  el.textContent = message;
+  el.className = "toast" + (kind === "bad" ? " bad" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add("hidden"), 3400);
+}
+
+async function api(path, options = {}) {
+  const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
+  if (state.token) headers["Authorization"] = "Bearer " + state.token;
+  const response = await fetch(path, Object.assign({}, options, { headers }));
+  const text = await response.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch (_err) { body = { raw: text }; }
+  if (!response.ok) {
+    const message = (body && body.error && body.error.message)
+      || (body && typeof body.error === "string" && body.error)
+      || (body && body.detail) || ("HTTP " + response.status);
+    const error = new Error(message);
+    error.status = response.status;
+    error.body = body;
+    throw error;
+  }
+  return body;
+}
+
+function handleError(error) {
+  if (error && error.status === 403) {
+    localStorage.removeItem("poolgate_admin_token");
+    state.token = "";
+    showLogin("登录已失效，请重新登录");
+    return;
+  }
+  toast((error && error.message) || "操作失败", "bad");
+}
+
+/* ── 登录 ─────────────────────────────────────────── */
+
+function showLogin(message = "") {
+  $("#app").classList.add("hidden");
+  $("#login-screen").classList.remove("hidden");
+  $("#login-error").textContent = message;
+  setTimeout(() => $("#login-username").focus(), 50);
+}
+
+let authState = { password_set: true, username: "", token_login_available: true };
+
+async function loadAuthState() {
+  try {
+    const res = await fetch("/admin/auth-state");
+    if (res.ok) authState = await res.json();
+  } catch (error) { /* 网关还没起来，保留默认 */ }
+  const setup = !authState.password_set;
+  $("#login-subtitle").textContent = setup
+    ? "首次使用：先设置一个管理员用户名和密码，之后每次用它进入。"
+    : "把 Trae 与 WorkBuddy 的额度合并成一个池。用管理员账号进入。";
+  $("#login-confirm-field").classList.toggle("hidden", !setup);
+  $("#login-password-label").textContent = setup ? "设置密码" : "密码";
+  $("#login-submit").textContent = setup ? "设置并进入" : "进入控制台";
+  $("#login-password2").required = setup;
+  $("#login-token-box").classList.toggle("hidden", !authState.token_login_available);
+  if (authState.username) $("#login-username").value = authState.username;
+}
+
+function showApp() {
+  $("#login-screen").classList.add("hidden");
+  $("#app").classList.remove("hidden");
+}
+
+async function enterApp(token) {
+  state.token = token;
+  await api("/admin/session");
+  localStorage.setItem("poolgate_admin_token", token);
+  showApp();
+  await loadAll();
+  render();
+}
+
+$("#login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const username = $("#login-username").value.trim();
+  const password = $("#login-password").value;
+  $("#login-error").textContent = "";
+  if (!username || !password) return;
+  try {
+    if (!authState.password_set) {
+      if (password !== $("#login-password2").value) {
+        $("#login-error").textContent = "两次输入的密码不一致";
+        return;
+      }
+      const setupRes = await fetch("/admin/setup", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password })
+      });
+      if (!setupRes.ok) {
+        const d = await setupRes.json().catch(() => ({}));
+        $("#login-error").textContent = (d.error && d.error.message) || "设置失败";
+        return;
+      }
+      authState.password_set = true;
+    }
+    const loginRes = await fetch("/admin/login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password })
+    });
+    if (!loginRes.ok) {
+      const d = await loginRes.json().catch(() => ({}));
+      $("#login-error").textContent = (d.error && d.error.message) || "登录失败";
+      return;
+    }
+    const data = await loginRes.json();
+    await enterApp(data.token);
+  } catch (error) {
+    $("#login-error").textContent = error.message || "无法连接网关";
+  }
+});
+
+$("#login-token-btn").addEventListener("click", async () => {
+  const token = $("#login-token").value.trim();
+  if (!token) return;
+  $("#login-error").textContent = "";
+  try {
+    await enterApp(token);
+  } catch (error) {
+    state.token = "";
+    localStorage.removeItem("poolgate_admin_token");
+    $("#login-error").textContent = error.status === 403 ? "口令不对，再试一次" : (error.message || "无法连接网关");
+  }
+});
+
+$("#logout-btn").addEventListener("click", () => {
+  fetch("/admin/logout", { method: "POST", headers: { "Authorization": "Bearer " + (state.token || "") } })
+    .catch(() => {});
+  localStorage.removeItem("poolgate_admin_token");
+  state.token = "";
+  if (state.timer) clearInterval(state.timer);
+  state.timer = null;
+  stopGuardLoginPoll();
+  showLogin();
+});
+
+/* ── 数据加载 ─────────────────────────────────────── */
+
+async function loadAll(force = false) {
+  const upstreamPath = "/admin/upstreams" + (force ? "?refresh=1" : "");
+  const results = await Promise.all([
+    api("/admin/config"),
+    api(upstreamPath),
+    api("/admin/keys"),
+    api("/admin/usage"),
+    api("/admin/models"),
+    api("/admin/pool"),
+    fetch("/healthz").then((res) => res.json()),
+    loadCheckinData(),
+    api("/admin/workbuddy/status").catch(() => null),
+  ]);
+  state.config = results[0];
+  state.snapshot = results[1];
+  state.keys = (results[2] && results[2].keys) || [];
+  state.usage = results[3] || { keys: {}, upstreams: {}, models: {} };
+  state.models = (results[4] && results[4].models) || [];
+  state.poolStats = results[5] || null;
+  state.health = results[6] || null;
+  state.checkin = results[7] || null;
+  state.guard = results[8] || null;
+  updateHealth();
+}
+
+async function loadCheckinData() {
+  try {
+    const [accounts, quota, schedule, overview] = await Promise.all([
+      api("/admin/checkin/api/accounts"),
+      api("/admin/checkin/api/quota"),
+      api("/admin/checkin/api/schedule"),
+      api("/admin/checkin/api/overview"),
+    ]);
+    return {
+      accounts: (accounts && accounts.items) || [],
+      quota: (quota && quota.items) || [],
+      schedule: schedule || {},
+      overview: overview || {},
+      online: true,
+    };
+  } catch (error) {
+    return { accounts: [], quota: [], schedule: {}, overview: {}, online: false, error: error.message || "" };
+  }
+}
+
+function updateHealth() {
+  const dot = $("#health-dot");
+  const text = $("#health-text");
+  if (!state.health) { dot.className = "dot"; text.textContent = "未知"; return; }
+  const rows = state.health.upstreams || [];
+  const enabled = rows.filter((row) => row.enabled);
+  const healthy = enabled.filter((row) => row.healthy);
+  if (state.health.pool_ready) {
+    dot.className = "dot " + (healthy.length === enabled.length ? "ok" : "warn");
+    text.textContent = `池可用 · ${healthy.length}/${enabled.length} 上游在线`;
+  } else {
+    dot.className = "dot bad";
+    text.textContent = "没有可用上游";
+  }
+}
+
+/* ── 导航 ─────────────────────────────────────────── */
+
+$("#nav").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-page]");
+  if (!button) return;
+  switchPage(button.dataset.page);
+});
+
+function switchPage(page) {
+  state.page = page;
+  $$("#nav [data-page]").forEach((button) => button.classList.toggle("active", button.dataset.page === page));
+  $("#page-title").textContent = PAGE_TITLES[page] || page;
+  render();
+}
+
+$("#refresh-btn").addEventListener("click", async () => {
+  try {
+    await loadAll(true);
+    render();
+    toast("已刷新上游额度");
+  } catch (error) { handleError(error); }
+});
+
+function render() {
+  const view = $("#view");
+  if (state.page === "overview") view.innerHTML = viewOverview();
+  else if (state.page === "upstreams") { view.innerHTML = viewUpstreams(); bindUpstreams(); }
+  else if (state.page === "keys") { view.innerHTML = viewKeys(); bindKeys(); }
+  else if (state.page === "usage") view.innerHTML = viewUsage();
+  else if (state.page === "models") { view.innerHTML = viewModels(); bindModels(); }
+  else if (state.page === "checkin") { view.innerHTML = viewCheckin(); bindCheckin(); }
+  else if (state.page === "guard") { view.innerHTML = viewGuard(); bindGuard(); }
+  else if (state.page === "settings") { view.innerHTML = viewSettings(); bindSettings(); }
+}
+
+/* ── 总览 ─────────────────────────────────────────── */
+
+function viewOverview() {
+  const snapshot = state.snapshot || { upstreams: [], total_credits: 0 };
+  const upstreams = snapshot.upstreams || [];
+  const configUpstreams = Object.fromEntries((state.config && state.config.upstreams || []).map((u) => [u.name, u]));
+  const keys = state.keys || [];
+  const enabledKeys = keys.filter((k) => k.enabled).length;
+  const enabledUpstreams = upstreams.filter((u) => u.enabled).length;
+  const healthyUpstreams = upstreams.filter((u) => u.enabled && u.healthy).length;
+  const usageKeys = (state.usage && state.usage.keys) || {};
+  const totalRequests = Object.values(usageKeys).reduce((sum, row) => sum + (row.requests || 0), 0);
+  const totalErrors = Object.values(usageKeys).reduce((sum, row) => sum + (row.errors || 0), 0);
+
+  const cards = `
+    <div class="cards">
+      <div class="card">
+        <div class="stat-label">池总额度（归一后）</div>
+        <div class="stat-value">${fmtNum(snapshot.total_credits)}</div>
+        <div class="stat-sub">${(snapshot.unmeasured_upstreams || []).length ? "未计量：" + esc(snapshot.unmeasured_upstreams.join("、")) : "所有上游均已计量"}</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">上游健康</div>
+        <div class="stat-value">${healthyUpstreams} / ${enabledUpstreams}</div>
+        <div class="stat-sub">共 ${upstreams.length} 个上游</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">客户端 Key</div>
+        <div class="stat-value">${enabledKeys} / ${keys.length}</div>
+        <div class="stat-sub">启用 / 全部</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">账号额度池</div>
+        <div class="stat-value">${fmtInt(snapshot.accounts_usable || 0)} / ${fmtInt(snapshot.accounts_total || 0)}</div>
+        <div class="stat-sub">可用 / 全部账号</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">累计请求</div>
+        <div class="stat-value">${fmtInt(totalRequests)}</div>
+        <div class="stat-sub">错误 ${fmtInt(totalErrors)} 次</div>
+      </div>
+    </div>`;
+
+  const upstreamCards = upstreams.map((row) => {
+    const cfg = configUpstreams[row.name] || {};
+    const badges = [];
+    badges.push(row.enabled ? '<span class="badge ok">已启用</span>' : '<span class="badge gray">已停用</span>');
+    badges.push(row.healthy ? '<span class="badge ok">在线</span>' : '<span class="badge bad">离线</span>');
+    if (row.circuit === "open") badges.push('<span class="badge bad">熔断中</span>');
+    if (row.low_credits) badges.push('<span class="badge warn">额度偏低</span>');
+    const measured = row.remaining_credits !== null && row.remaining_credits !== undefined;
+    const protocols = (row.protocols || []).map((p) => `<span class="badge accent">${esc(p)}</span>`).join(" ");
+    return `
+      <div class="card upstream-card">
+        <div class="upstream-head">
+          <div class="upstream-name">${esc(row.name)} <span class="muted small mono">${esc(cfg.base_url || "")}</span></div>
+          <div class="btn-row">${badges.join("")}</div>
+        </div>
+        <div class="kv">
+          <div><div class="k">剩余额度</div><div class="v">${measured ? fmtNum(row.remaining_credits) : "未计量"}</div></div>
+          <div><div class="k">归一额度（×权重）</div><div class="v">${row.normalized_credits === null || row.normalized_credits === undefined ? "—" : fmtNum(row.normalized_credits)}</div></div>
+          <div><div class="k">可用账号</div><div class="v">${fmtInt(row.accounts_usable)} / ${fmtInt(row.accounts_total)}</div></div>
+          <div><div class="k">模型数</div><div class="v">${fmtInt(row.models)}</div></div>
+          <div><div class="k">权重</div><div class="v">${fmtNum(row.weight, 2)}</div></div>
+          <div><div class="k">协议</div><div class="v">${protocols || "—"}</div></div>
+        </div>
+        <div class="small muted">额度更新时间：${fmtTime(row.updated_at)}${row.error ? ` · <span style="color:var(--bad)">${esc(row.error)}</span>` : ""}</div>
+      </div>`;
+  }).join("") || '<div class="card empty">还没有配置上游</div>';
+
+  const accountRows = (snapshot.accounts || []).map((a) => {
+    const badge = a.usable ? '<span class="badge ok">可用</span>' : '<span class="badge bad">不可用</span>';
+    const stateText = a.state ? `<span class="muted small">${esc(a.state)}</span>` : "—";
+    return `
+      <tr>
+        <td><span class="badge accent">${esc(a.source_label || a.source)}</span></td>
+        <td><strong>${esc(a.label || a.account_id || "—")}</strong> <span class="muted small mono">${esc(a.account_id || "")}</span></td>
+        <td>${a.credits === null || a.credits === undefined ? "未计量" : fmtNum(a.credits)}</td>
+        <td>${a.normalized_credits === null || a.normalized_credits === undefined ? "—" : fmtNum(a.normalized_credits)}</td>
+        <td>${badge}</td>
+        <td>${stateText}</td>
+      </tr>`;
+  }).join("");
+
+  const keyRows = keys.map((k) => {
+    const quota = k.quota_credits;
+    const percent = quota && quota > 0 ? Math.min(100, Math.max(0, (k.used_credits / quota) * 100)) : null;
+    return `
+      <tr>
+        <td><strong>${esc(k.name)}</strong> ${k.enabled ? "" : '<span class="badge gray">已停用</span>'}</td>
+        <td>${fmtNum(k.used_credits)} / ${quota === null || quota === undefined ? "不限" : fmtNum(quota)}</td>
+        <td>${k.remaining_credits === null || k.remaining_credits === undefined ? "不限" : fmtNum(k.remaining_credits)}</td>
+        <td>${fmtInt(k.requests)}</td>
+        <td>${fmtInt(k.errors)}</td>
+        <td style="min-width:110px">${percent === null ? '<span class="muted small">—</span>' : `<div class="progress ${percent >= 100 ? "empty" : percent >= 80 ? "low" : ""}"><span style="width:${percent}%"></span></div>`}</td>
+      </tr>`;
+  }).join("");
+
+  return `
+    ${cards}
+    <div class="section-head">
+      <div class="section-title">上游额度池</div>
+      <div class="small muted">Trae 与 WorkBuddy 的额度合并在同一个池里调度</div>
+    </div>
+    <div class="grid-2">${upstreamCards}</div>
+    <div class="section-head">
+      <div class="section-title">账号额度池</div>
+      <div class="small muted">Trae 与 WorkBuddy 的所有账号额度合并成同一个池，每条标明来自哪家上游、哪个账号</div>
+    </div>
+    <div class="card" style="padding:6px 10px">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>来源</th><th>账号</th><th>额度</th><th>归一额度</th><th>可用</th><th>状态</th></tr></thead>
+          <tbody>${accountRows || '<tr><td colspan="6" class="empty">还没有探测到账号额度</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="section-head"><div class="section-title">客户端 Key 用量</div></div>
+    <div class="card" style="padding:6px 10px">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>名称</th><th>已用 / 额度</th><th>剩余</th><th>请求</th><th>错误</th><th>额度消耗</th></tr></thead>
+          <tbody>${keyRows || '<tr><td colspan="6" class="empty">还没有客户端 Key</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+/* ── 每日签到 ─────────────────────────────────────────── */
+
+function platformLabel(platform) {
+  return { workbuddy: "WorkBuddy", trae: "Trae", qoder: "Qoder", web: "网页" }[platform] || platform || "—";
+}
+
+function viewCheckin() {
+  const ci = state.checkin || {};
+  if (!ci.online) {
+    return `<div class="card empty">签到服务未运行（${esc(ci.error || "连不上")}）。<br>启动签到服务后刷新本页。</div>`;
+  }
+  const accounts = ci.accounts || [];
+  const missingCred = accounts.filter((a) => a.enabled && !a.unsupported && !a.has_credential);
+  const missingBanner = missingCred.length ? `
+    <div class="card" style="margin-top:10px">
+      <div class="btn-row" style="justify-content:space-between;align-items:center">
+        <div class="small">⚠ 有 ${missingCred.length} 个启用账号还缺凭据：${missingCred.map((a) => esc(a.name || a.id)).join("、")}（缺凭据的账号每次都会「跳过」，领不到积分）</div>
+        <button class="btn small primary" type="button" data-ci-action="autofill-all">一键补全凭据</button>
+      </div>
+    </div>` : "";
+  const quotaByKey = Object.fromEntries((ci.quota || []).map((q) => [q.key, q]));
+  const runByKey = Object.fromEntries(((ci.overview || {}).runs || []).map((r) => [r.key, r]));
+  const sched = ci.schedule || {};
+  const stats = (ci.overview || {}).stats || {};
+
+  const rows = accounts.map((a) => {
+    const key = `${a.platform}:${a.version}:${a.id}`;
+    const q = quotaByKey[key] || {};
+    const run = runByKey[key] || {};
+    const disabled = a.enabled === false || a.unsupported;
+    const statusClass = run.status === "success" ? "ok" : run.status === "skipped" ? "gray" : "bad";
+    const statusText = run.status || (disabled ? "已停用" : "未执行");
+    const credits = q.ok && q.remaining !== null && q.remaining !== undefined
+      ? fmtNum(q.remaining) : (q.reason || "—");
+    return `
+      <tr>
+        <td><span class="badge accent">${esc(platformLabel(a.platform))}</span> <span class="muted small">${esc(a.version)}</span></td>
+        <td><strong>${esc(a.name || a.id)}</strong> <span class="muted small mono">${esc(a.id)}</span></td>
+        <td>${a.has_credential ? '<span class="badge ok">有凭据</span>' : '<span class="badge warn">缺凭据</span>'}</td>
+        <td>${esc(credits)}</td>
+        <td><span class="badge ${statusClass}">${esc(statusText)}</span></td>
+        <td><div class="btn-row">
+          <button class="btn small" type="button" data-ci-action="autofill" data-platform="${esc(a.platform)}" data-version="${esc(a.version)}" data-id="${esc(a.id)}">获取凭据</button>
+          <button class="btn small primary" type="button" data-ci-action="run" data-platform="${esc(a.platform)}" data-version="${esc(a.version)}" data-id="${esc(a.id)}" ${disabled ? "disabled" : ""}>立即签到</button>
+        </div></td>
+      </tr>`;
+  }).join("");
+
+  const schedTask = sched.task || {};
+  return `
+    <div class="cards">
+      <div class="card">
+        <div class="stat-label">今日签到</div>
+        <div class="stat-value">${fmtInt((stats.by_status || {}).success || 0)} / ${fmtInt(stats.total || 0)}</div>
+        <div class="stat-sub">成功 / 计划账号</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">今日领到</div>
+        <div class="stat-value">${fmtNum(stats.credits_today || 0)}</div>
+        <div class="stat-sub">积分</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">每日自动签到</div>
+        <div class="stat-value">${sched.enabled ? "已开启" : "未开启"}</div>
+        <div class="stat-sub">${sched.enabled ? `每天 ${esc(sched.time)}（兜底 ${esc(sched.second_time || "无")}）` : "开启后由系统计划任务执行"}</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">系统计划任务</div>
+        <div class="stat-value">${schedTask.registered ? "已注册" : "未注册"}</div>
+        <div class="stat-sub">${esc(schedTask.state || "")}${schedTask.next_run ? " · 下次 " + esc(schedTask.next_run) : ""}</div>
+      </div>
+    </div>
+    ${missingBanner}
+    <div class="section-head">
+      <div class="section-title">签到账号</div>
+      <div class="small muted">凭据由签到服务自己保管（DPAPI 加密），统一面板只做入口，不复制凭据</div>
+    </div>
+    <div class="card" style="padding:6px 10px">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>平台</th><th>账号</th><th>凭据</th><th>额度</th><th>今日状态</th><th>操作</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="6" class="empty">签到服务里还没有账号</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="section-head"><div class="section-title">每日自动签到</div></div>
+    <div class="card">
+      <div class="kv">
+        <div><div class="k">开关</div><div class="v"><label><input type="checkbox" id="ci-sched-enabled" ${sched.enabled ? "checked" : ""}> 开启每日自动签到</label></div></div>
+        <div><div class="k">主时间</div><div class="v"><input class="input" id="ci-sched-time" value="${esc(sched.time || "10:20")}" style="width:130px"></div></div>
+        <div><div class="k">兜底时间</div><div class="v"><input class="input" id="ci-sched-second" value="${esc(sched.second_time || "15:00")}" style="width:130px"></div></div>
+      </div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn primary" type="button" data-ci-action="schedule-save">保存定时配置</button>
+        <button class="btn" type="button" data-ci-action="schedule-install">开启并注册系统计划任务</button>
+      </div>
+    </div>`;
+}
+
+function bindCheckin() {
+  $$("[data-ci-action]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const action = button.dataset.ciAction;
+      try {
+        if (action === "autofill") {
+          const qs = `?platform=${encodeURIComponent(button.dataset.platform)}&version=${encodeURIComponent(button.dataset.version)}&id=${encodeURIComponent(button.dataset.id)}`;
+          const res = await api("/admin/checkin/api/autofill" + qs);
+          if (res && res.ok === false) { toast(res.error || "获取凭据失败", "bad"); return; }
+          toast("已从本机客户端获取凭据并加密保存");
+        } else if (action === "autofill-all") {
+          const accounts = (state.checkin && state.checkin.accounts) || [];
+          const targets = accounts.filter((a) => a.enabled && !a.unsupported && !a.has_credential);
+          button.disabled = true;
+          button.textContent = "正在获取凭据…";
+          let ok = 0;
+          const fails = [];
+          for (const a of targets) {
+            try {
+              const qs = `?platform=${encodeURIComponent(a.platform)}&version=${encodeURIComponent(a.version)}&id=${encodeURIComponent(a.id)}`;
+              const res = await api("/admin/checkin/api/autofill" + qs);
+              if (res && res.ok) ok += 1;
+              else fails.push(`${a.name || a.id}: ${(res && res.error) || "失败"}`);
+            } catch (err) {
+              fails.push(`${a.name || a.id}: ${(err && err.message) || "失败"}`);
+            }
+          }
+          toast(fails.length ? `补全 ${ok} 个，失败 ${fails.length} 个：${fails.join("；")}` : `已补全 ${ok} 个账号的凭据`, fails.length ? "bad" : "ok");
+        } else if (action === "run") {
+          const payload = { platform: button.dataset.platform, version: button.dataset.version, account_id: button.dataset.id };
+          const res = await api("/admin/checkin/api/run", { method: "POST", body: JSON.stringify(payload) });
+          toast((res && res.message) || "签到已执行");
+        } else if (action === "schedule-save") {
+          const payload = { action: "save", enabled: $("#ci-sched-enabled").checked,
+            time: $("#ci-sched-time").value.trim(), second_time: $("#ci-sched-second").value.trim() };
+          const res = await api("/admin/checkin/api/schedule", { method: "POST", body: JSON.stringify(payload) });
+          toast((res && res.message) || "已保存");
+        } else if (action === "schedule-install") {
+          const payload = { action: "install", enabled: true,
+            time: $("#ci-sched-time").value.trim(), second_time: $("#ci-sched-second").value.trim() };
+          const res = await api("/admin/checkin/api/schedule", { method: "POST", body: JSON.stringify(payload) });
+          toast((res && res.message) || "已注册计划任务");
+        }
+        await loadAll();
+        render();
+      } catch (error) { handleError(error); }
+    });
+  });
+}
+/* ── 账号守护 ─────────────────────────────────────── */
+
+function viewGuard() {
+  const g = state.guard || {};
+  const stateBadge = {
+    online: '<span class="badge ok">在线</span>',
+    no_account: '<span class="badge warn">未登录</span>',
+    offline: '<span class="badge bad">掉线</span>',
+    relogin_required: '<span class="badge bad">需要重登</span>',
+    unknown: '<span class="badge gray">未知</span>',
+    disabled: '<span class="badge gray">未启用</span>',
+  }[g.state] || '<span class="badge gray">未知</span>';
+
+  const accounts = g.accounts || [];
+  const rows = accounts.map((a) => {
+    const badge = a.manual_disabled ? '<span class="badge gray">手动停用</span>'
+      : a.disabled ? '<span class="badge bad">停用</span>' : '<span class="badge ok">可用</span>';
+    // 探活是「只读余额查询」的结果：不碰 refreshToken，能独立发现掉线。
+    const probe = a.probe_ok === true ? '<span class="badge ok">探活正常</span>'
+      : a.probe_ok === false ? '<span class="badge bad">探活失败</span>'
+      : '<span class="badge gray">未探测</span>';
+    const probeDetail = a.probe_ok === true
+      ? (a.probed_at ? esc(fmtTime(a.probed_at)) : '')
+      : esc(a.probe_message || '');
+    return `
+      <tr>
+        <td><strong>${esc(a.label || a.uid)}</strong> <span class="muted small mono">${esc(a.uid)}</span></td>
+        <td>${badge}</td>
+        <td>${probe}<div class="muted small">${probeDetail}</div></td>
+        <td>${esc(a.disabled_reason || "—")}</td>
+        <td>${fmtNum(a.credits)}</td>
+        <td class="small">${esc(a.last_success || "—")}</td>
+        <td><button class="btn small" type="button" data-guard-action="refresh" data-uid="${esc(a.uid)}">立即刷新 token</button></td>
+      </tr>`;
+  }).join("");
+
+  const events = (g.events || []).map((e) => `
+    <tr>
+      <td class="mono small">${esc(e.time || "")}</td>
+      <td class="small">${esc(e.kind)}</td>
+      <td class="small">${esc(e.message)}</td>
+    </tr>`).join("");
+
+  const loginUrl = g.login_url || "";
+  return `
+    <div class="cards">
+      <div class="card">
+        <div class="stat-label">账号状态</div>
+        <div class="stat-value">${stateBadge}</div>
+        <div class="stat-sub">${esc(g.reason_text || "")}</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">可用账号</div>
+        <div class="stat-value">${fmtInt(g.accounts_healthy || 0)} / ${fmtInt(g.accounts_total || 0)}</div>
+        <div class="stat-sub">WorkBuddy 账号池</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">自动刷新间隔</div>
+        <div class="stat-value">${fmtInt(Math.round((g.refresh_cooldown || 0) / 60))} 分钟</div>
+        <div class="stat-sub">refreshToken 是一次性的，刷太勤会作废整条链</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">上次探测</div>
+        <div class="stat-value small">${g.last_check_ts ? esc(fmtTime(g.last_check_ts)) : "—"}</div>
+        <div class="stat-sub">上次正常：${g.last_ok_ts ? esc(fmtTime(g.last_ok_ts)) : "—"}</div>
+        <div class="stat-sub">探活间隔 ${fmtInt(Math.round((g.probe_interval || 0) / 60))} 分钟（只读查询，不碰 token）</div>
+      </div>
+    </div>
+    <div class="section-head">
+      <div class="section-title">WorkBuddy 账号</div>
+      <div class="small muted">网关会定期用只读余额查询探活（不碰 refreshToken）；确认凭证失效后才用 refreshToken 自愈，RT 已被上游作废（12153）才需要扫码重登</div>
+    </div>
+    <div class="card" style="padding:6px 10px">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>账号</th><th>状态</th><th>探活</th><th>停用原因</th><th>额度</th><th>最后成功</th><th>操作</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="7" class="empty">没有 WorkBuddy 账号</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="section-head">
+      <div class="section-title">重新扫码登录</div>
+      <div class="small muted">刷新不了时才用：获取登录链接 → 手机扫码确认 → 点「我已扫码」收取凭证</div>
+    </div>
+    <div class="card">
+      <div class="btn-row">
+        <button class="btn primary" type="button" data-guard-action="login-start">获取扫码登录链接</button>
+        <button class="btn" type="button" data-guard-action="login-poll">我已扫码，收取凭证</button>
+        ${loginUrl ? `<a class="btn" href="${esc(loginUrl)}" target="_blank" rel="noreferrer">打开登录页</a>` : ""}
+      </div>
+      ${loginUrl ? `<div class="kv" style="margin-top:10px"><div><div class="k">登录链接</div><div class="v mono small">${esc(loginUrl)}</div></div></div>` : ""}
+      <div class="small muted" style="margin-top:8px">登录页走本机代理（${fmtInt(g.login_proxy_port || 0)} 端口）：登录页静态资源在境外 CDN，本机代理保证页面能正常打开并完成扫码。</div>
+    </div>
+    <div class="section-head"><div class="section-title">掉线时间线</div></div>
+    <div class="card" style="padding:6px 10px">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>时间</th><th>事件</th><th>说明</th></tr></thead>
+          <tbody>${events || '<tr><td colspan="3" class="empty">还没有掉线记录</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+let guardLoginPollTimer = null;
+let guardLoginDeadline = 0;
+
+function stopGuardLoginPoll() {
+  if (guardLoginPollTimer) { clearInterval(guardLoginPollTimer); guardLoginPollTimer = null; }
+}
+
+async function pollGuardLoginOnce(silent) {
+  try {
+    const res = await api("/admin/workbuddy/login/poll", { method: "POST" });
+    const st = res && res.status;
+    if (st === "done") {
+      stopGuardLoginPoll();
+      toast((res && res.message) || "登录成功，账号已恢复", "ok");
+      await loadAll(); render();
+      return true;
+    }
+    if (st === "pending") {
+      if (Date.now() > guardLoginDeadline) {
+        stopGuardLoginPoll();
+        toast("二维码可能已过期：请重新点「获取扫码登录链接」", "bad");
+        await loadAll(); render();
+      } else if (!silent) {
+        toast((res && res.message) || "还没扫码完成，请在手机上确认", "ok");
+      }
+      return false;
+    }
+    if (st === "idle" || st === "error") {
+      stopGuardLoginPoll();
+      if (!silent) toast((res && res.message) || "登录未完成", st === "error" ? "bad" : "ok");
+      return false;
+    }
+  } catch (error) {
+    if (!silent) handleError(error);
+  }
+  return false;
+}
+
+function startGuardLoginPoll(minutes) {
+  stopGuardLoginPoll();
+  guardLoginDeadline = Date.now() + (minutes || 5) * 60 * 1000;
+  guardLoginPollTimer = setInterval(() => { pollGuardLoginOnce(true); }, 3000);
+}
+
+function bindGuard() {
+  $$("[data-guard-action]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const action = button.dataset.guardAction;
+      try {
+        if (action === "refresh") {
+          const res = await api("/admin/workbuddy/refresh", { method: "POST", body: JSON.stringify({ uid: button.dataset.uid || "" }) });
+          toast((res && res.message) || ((res && res.ok) ? "刷新成功" : "刷新失败"), res && res.ok ? "ok" : "bad");
+        } else if (action === "login-start") {
+          // 浏览器只允许在「用户点击」的同步阶段开新标签页；await 之后再 window.open 会被拦截。
+          // 所以先在同步阶段开一个空白页，等后端返回登录地址后再把它导航过去 —— 点一下直接
+          // 打开扫码页，不用再点一次「打开登录页」。
+          let pending = null;
+          try { pending = window.open("about:blank", "_blank"); } catch (_err) { pending = null; }
+          const original = button.textContent;
+          button.disabled = true;
+          button.textContent = "正在获取登录链接…";
+          let res = null;
+          try {
+            res = await api("/admin/workbuddy/login/start", { method: "POST" });
+          } finally {
+            button.disabled = false;
+            button.textContent = original;
+          }
+          if (!res || !res.ok) {
+            if (pending) { try { pending.close(); } catch (_err) {} }
+            toast((res && res.message) || "获取登录链接失败，请重试", "bad");
+            return;
+          }
+          state.guard = Object.assign({}, state.guard, { login_url: res.login_url });
+          if (pending) {
+            try { pending.location.href = res.login_url; } catch (_err) {}
+            toast("登录页已打开，请用手机微信扫码（扫完会自动检测）");
+          } else {
+            toast("登录链接已生成，点「打开登录页」扫码");
+          }
+          startGuardLoginPoll(5);
+        } else if (action === "login-poll") {
+          const done = await pollGuardLoginOnce(false);
+          if (done) return;
+        }
+        await loadAll();
+        render();
+      } catch (error) { handleError(error); }
+    });
+  });
+}
+/* ── 上游配置 ─────────────────────────────────────── */
+
+function viewUpstreams() {
+  const config = state.config || {};
+  const upstreams = config.upstreams || [];
+  const snapshotRows = Object.fromEntries(((state.snapshot && state.snapshot.upstreams) || []).map((r) => [r.name, r]));
+  const cards = upstreams.map((u, index) => {
+    const snap = snapshotRows[u.name] || {};
+    const apiHint = u.api_key_set ? `已配置（来源：${u.api_key_source}），留空不修改` : "未配置";
+    const protocols = ["openai", "anthropic"].map((p) => `
+      <label><input type="checkbox" name="protocols" value="${p}" ${(u.protocols || []).includes(p) ? "checked" : ""}> ${p}</label>`).join("");
+    const quotaOptions = ["none", "trae", "workbuddy"].map((kind) =>
+      `<option value="${kind}" ${u.quota_kind === kind ? "selected" : ""}>${kind}</option>`).join("");
+    return `
+      <div class="card upstream-card" data-upstream-card="${esc(u.name)}" data-index="${index}">
+        <div class="upstream-head">
+          <div class="upstream-name">${esc(u.name)}
+            ${snap.healthy ? '<span class="badge ok">在线</span>' : '<span class="badge bad">离线</span>'}
+            ${snap.circuit === "open" ? '<span class="badge bad">熔断中</span>' : ""}
+            ${u.api_key_set ? '<span class="badge accent">已配置 Key</span>' : '<span class="badge warn">无 Key</span>'}
+          </div>
+          <div class="btn-row">
+            <button class="btn small danger" type="button" data-action="delete-upstream" data-name="${esc(u.name)}" ${upstreams.length <= 1 ? "disabled" : ""}>删除</button>
+            <button class="btn small primary" type="button" data-action="save-upstream" data-name="${esc(u.name)}">保存</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field span-2">
+            <label>上游地址 Base URL</label>
+            <input class="input" name="base_url" value="${esc(u.base_url)}" placeholder="http://127.0.0.1:8791">
+          </div>
+          <div class="field span-2">
+            <label>上游 API Key</label>
+            <input class="input" name="api_key" type="password" autocomplete="new-password" placeholder="${esc(apiHint)}">
+            <div class="hint">支持直接填明文、<span class="mono">env:变量名</span> 或 <span class="mono">dpapi:密文</span>（用 <span class="mono">python -m poolgate protect</span> 生成）</div>
+          </div>
+          <div class="field">
+            <label>权重（额度归一系数）</label>
+            <input class="input" name="weight" type="number" step="0.1" min="0.1" value="${esc(u.weight)}">
+          </div>
+          <div class="field">
+            <label>额度探测方式</label>
+            <select class="input" name="quota_kind">${quotaOptions}</select>
+          </div>
+          <div class="field">
+            <label>探活路径</label>
+            <input class="input" name="health_path" value="${esc(u.health_path)}">
+          </div>
+          <div class="field">
+            <label>超时（秒）</label>
+            <input class="input" name="timeout" type="number" min="1" step="1" value="${esc(u.timeout)}">
+          </div>
+          <div class="field span-2">
+            <label>支持的协议</label>
+            <div class="check-row">
+              ${protocols}
+              <label style="margin-left:8px"><input type="checkbox" name="enabled" ${u.enabled ? "checked" : ""}> 启用这个上游</label>
+            </div>
+          </div>
+          <div class="field span-2">
+            <label>计费 rates（JSON，每千 token 折多少 credits；留空 = 用池价目表）</label>
+            <textarea class="input mono" name="rates" rows="2" placeholder='{"default": {"prompt": 0.1, "completion": 0.2}}'>${esc(u.rates && Object.keys(u.rates).length ? JSON.stringify(u.rates) : "")}</textarea>
+          </div>
+        </div>
+        <div class="small muted">当前剩余额度：${snap.remaining_credits === null || snap.remaining_credits === undefined ? "未计量" : fmtNum(snap.remaining_credits)} · 模型 ${fmtInt(snap.models)} 个 · 可用账号 ${fmtInt(snap.accounts_usable)}/${fmtInt(snap.accounts_total)}${snap.error ? ` · <span style="color:var(--bad)">${esc(snap.error)}</span>` : ""}</div>
+      </div>`;
+  }).join("") || '<div class="card empty">还没有上游，点右上角「添加上游」</div>';
+
+  return `
+    <div class="section-head">
+      <div class="section-title">上游接入点</div>
+      <button class="btn primary" type="button" id="add-upstream-btn">＋ 添加上游</button>
+    </div>
+    <div class="banner">两个上游各自的账号额度会在网关里合并成一个池：客户端只拿一把网关 Key，就能同时用到 Trae 和 WorkBuddy 的额度。改完点「保存」立即生效，不用重启。</div>
+    <div class="grid-2">${cards}</div>`;
+}
+
+function bindUpstreams() {
+  const addBtn = $("#add-upstream-btn");
+  if (addBtn) addBtn.addEventListener("click", openAddUpstreamDialog);
+
+  $$("[data-action='save-upstream']").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const name = button.dataset.name;
+      const card = button.closest("[data-upstream-card]");
+      const payload = {
+        base_url: card.querySelector("[name=base_url]").value.trim(),
+        enabled: card.querySelector("[name=enabled]").checked,
+        weight: Number(card.querySelector("[name=weight]").value || 1),
+        protocols: $$("[name=protocols]:checked", card).map((el) => el.value),
+        quota: card.querySelector("[name=quota_kind]").value,
+        health_path: card.querySelector("[name=health_path]").value.trim(),
+        timeout: Number(card.querySelector("[name=timeout]").value || 300),
+      };
+      const keyValue = card.querySelector("[name=api_key]").value.trim();
+      if (keyValue) payload.api_key = keyValue;
+      const ratesText = card.querySelector("[name=rates]").value.trim();
+      if (ratesText) {
+        try { payload.rates = JSON.parse(ratesText); }
+        catch (_err) { toast("rates 不是合法 JSON", "bad"); return; }
+      } else {
+        payload.rates = {};
+      }
+      try {
+        await api("/admin/upstreams/" + encodeURIComponent(name), { method: "PATCH", body: JSON.stringify(payload) });
+        toast(`已保存上游 ${name}`);
+        await loadAll();
+        render();
+      } catch (error) { handleError(error); }
+    });
+  });
+
+  $$("[data-action='delete-upstream']").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const name = button.dataset.name;
+      if (!confirm(`确定删除上游「${name}」？绑定它的 Key 将无法再路由到这个上游。`)) return;
+      try {
+        await api("/admin/upstreams/" + encodeURIComponent(name), { method: "DELETE" });
+        toast(`已删除上游 ${name}`);
+        await loadAll();
+        render();
+      } catch (error) { handleError(error); }
+    });
+  });
+}
+
+function openAddUpstreamDialog() {
+  const html = `
+    <form id="add-upstream-form" class="form-grid">
+      <div class="field"><label>名称（唯一标识）</label><input class="input" name="name" placeholder="例如 trae2" required></div>
+      <div class="field"><label>Base URL</label><input class="input" name="base_url" placeholder="http://127.0.0.1:8791" required></div>
+      <div class="field span-2"><label>API Key（可留空）</label><input class="input" name="api_key" type="password" autocomplete="new-password"></div>
+      <div class="field"><label>额度探测方式</label>
+        <select class="input" name="quota_kind"><option value="none">none</option><option value="trae">trae</option><option value="workbuddy">workbuddy</option></select>
+      </div>
+      <div class="field"><label>权重</label><input class="input" name="weight" type="number" step="0.1" min="0.1" value="1"></div>
+      <div class="field span-2"><label>支持的协议</label>
+        <div class="check-row">
+          <label><input type="checkbox" name="protocols" value="openai" checked> openai</label>
+          <label><input type="checkbox" name="protocols" value="anthropic"> anthropic</label>
+        </div>
+      </div>
+      <div class="dialog-actions span-2">
+        <button class="btn" type="button" id="add-upstream-cancel">取消</button>
+        <button class="btn primary" type="submit">添加</button>
+      </div>
+    </form>`;
+  openDialog("添加上游", html);
+  const form = $("#add-upstream-form");
+  $("#add-upstream-cancel").addEventListener("click", closeDialog);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const payload = {
+      name: form.querySelector("[name=name]").value.trim(),
+      base_url: form.querySelector("[name=base_url]").value.trim(),
+      api_key: form.querySelector("[name=api_key]").value.trim(),
+      quota: form.querySelector("[name=quota_kind]").value,
+      weight: Number(form.querySelector("[name=weight]").value || 1),
+      protocols: $$("[name=protocols]:checked", form).map((el) => el.value),
+      enabled: true,
+    };
+    try {
+      await api("/admin/upstreams", { method: "POST", body: JSON.stringify(payload) });
+      closeDialog();
+      toast(`已添加上游 ${payload.name}`);
+      await loadAll();
+      render();
+    } catch (error) { handleError(error); }
+  });
+}
+
+/* ── 客户端 Key ───────────────────────────────────── */
+
+function viewKeys() {
+  const rows = state.keys.map((k) => {
+    const quota = k.quota_credits;
+    const models = (k.models || []).join(", ");
+    const upstreams = (k.upstreams || []).join(", ");
+    const limits = [];
+    if (k.max_concurrency) limits.push(`并发 ${k.max_concurrency}`);
+    if (k.rate_limit_per_minute) limits.push(`${k.rate_limit_per_minute}/分钟`);
+    return `
+      <tr>
+        <td>
+          <strong>${esc(k.name)}</strong>
+          <div class="small muted mono">${esc(k.key_hint)}…</div>
+        </td>
+        <td>${k.enabled ? '<span class="badge ok">启用</span>' : '<span class="badge gray">停用</span>'}</td>
+        <td>${fmtNum(k.used_credits)} / ${quota === null || quota === undefined ? "不限" : fmtNum(quota)}</td>
+        <td>${k.remaining_credits === null || k.remaining_credits === undefined ? "不限" : fmtNum(k.remaining_credits)}</td>
+        <td>${fmtInt(k.requests)} / ${fmtInt(k.errors)}</td>
+        <td class="small">${esc(models)}<div class="muted">上游：${esc(upstreams)}</div></td>
+        <td class="small">${limits.length ? esc(limits.join(" · ")) : '<span class="muted">—</span>'}</td>
+        <td>
+          <div class="btn-row">
+            <button class="btn small" type="button" data-key-action="edit" data-name="${esc(k.name)}">编辑</button>
+            <button class="btn small" type="button" data-key-action="rotate" data-name="${esc(k.name)}">轮换</button>
+            <button class="btn small" type="button" data-key-action="toggle" data-name="${esc(k.name)}">${k.enabled ? "停用" : "启用"}</button>
+            <button class="btn small danger" type="button" data-key-action="delete" data-name="${esc(k.name)}">删除</button>
+          </div>
+        </td>
+      </tr>`;
+  }).join("");
+
+  return `
+    <div class="section-head">
+      <div class="section-title">客户端 Key</div>
+      <button class="btn primary" type="button" id="add-key-btn">＋ 新建 Key</button>
+    </div>
+    <div class="banner">客户端只需要一把网关 Key：OpenAI 兼容客户端把 Base URL 指向 <span class="mono">http://127.0.0.1:${esc(state.config?.listen?.port || 8790)}/v1</span>；Anthropic 客户端指向 <span class="mono">http://127.0.0.1:${esc(state.config?.listen?.port || 8790)}</span>。明文只在创建或轮换时显示一次。</div>
+    <div class="card" style="padding:6px 10px">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>名称</th><th>状态</th><th>已用 / 额度</th><th>剩余</th><th>请求 / 错误</th><th>可用模型 / 上游</th><th>限制</th><th>操作</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="8" class="empty">还没有客户端 Key</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function bindKeys() {
+  const addBtn = $("#add-key-btn");
+  if (addBtn) addBtn.addEventListener("click", () => openKeyDialog(null));
+
+  $$("[data-key-action]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const action = button.dataset.keyAction;
+      const name = button.dataset.name;
+      const key = state.keys.find((item) => item.name === name);
+      if (!key) return;
+      if (action === "edit") { openKeyDialog(key); return; }
+      if (action === "toggle") {
+        try {
+          await api("/admin/keys/" + encodeURIComponent(name), {
+            method: "PATCH", body: JSON.stringify({ enabled: !key.enabled }),
+          });
+          toast(`${name} 已${key.enabled ? "停用" : "启用"}`);
+          await loadAll();
+          render();
+        } catch (error) { handleError(error); }
+        return;
+      }
+      if (action === "rotate") {
+        if (!confirm(`确定轮换「${name}」的 Key？旧 Key 会立即失效。`)) return;
+        try {
+          const result = await api("/admin/keys/" + encodeURIComponent(name), {
+            method: "PATCH", body: JSON.stringify({ rotate: true }),
+          });
+          await loadAll();
+          render();
+          showKeyReveal(name, result.key, "已轮换，旧 Key 已失效");
+        } catch (error) { handleError(error); }
+        return;
+      }
+      if (action === "delete") {
+        if (!confirm(`确定删除客户端 Key「${name}」？`)) return;
+        try {
+          await api("/admin/keys/" + encodeURIComponent(name), { method: "DELETE" });
+          toast(`已删除 Key ${name}`);
+          await loadAll();
+          render();
+        } catch (error) { handleError(error); }
+      }
+    });
+  });
+}
+
+function openKeyDialog(key) {
+  const editing = Boolean(key);
+  const data = key || {
+    name: "", quota_credits: null, models: ["*"], upstreams: ["*"],
+    model_quotas: {}, max_concurrency: 0, rate_limit_per_minute: 0, enabled: true,
+  };
+  const html = `
+    <form id="key-form" class="form-grid">
+      <div class="field"><label>名称</label><input class="input" name="name" value="${esc(data.name)}" ${editing ? "disabled" : ""} required></div>
+      <div class="field"><label>总额度（credits，留空 = 不限）</label><input class="input" name="quota_credits" type="number" step="any" min="0" value="${data.quota_credits === null || data.quota_credits === undefined ? "" : esc(data.quota_credits)}"></div>
+      <div class="field"><label>可用模型（逗号分隔，<span class="mono">*</span> 表示全部）</label><input class="input" name="models" value="${esc((data.models || ["*"]).join(", "))}"></div>
+      <div class="field"><label>可用上游（逗号分隔，<span class="mono">*</span> 表示全部）</label><input class="input" name="upstreams" value="${esc((data.upstreams || ["*"]).join(", "))}"></div>
+      <div class="field"><label>最大并发（0 = 不限）</label><input class="input" name="max_concurrency" type="number" min="0" step="1" value="${esc(data.max_concurrency || 0)}"></div>
+      <div class="field"><label>每分钟请求上限（0 = 不限）</label><input class="input" name="rate_limit_per_minute" type="number" min="0" step="1" value="${esc(data.rate_limit_per_minute || 0)}"></div>
+      <div class="field span-2"><label>按模型限额（JSON，例如 <span class="mono">{"gpt-5": 50}</span>，留空 = 不限）</label>
+        <textarea class="input mono" name="model_quotas" rows="2">${esc(data.model_quotas && Object.keys(data.model_quotas).length ? JSON.stringify(data.model_quotas) : "")}</textarea>
+      </div>
+      <div class="field span-2"><label>状态</label>
+        <div class="check-row"><label><input type="checkbox" name="enabled" ${data.enabled ? "checked" : ""}> 启用</label></div>
+      </div>
+      <div class="dialog-actions span-2">
+        <button class="btn" type="button" id="key-cancel">取消</button>
+        <button class="btn primary" type="submit">${editing ? "保存" : "创建"}</button>
+      </div>
+    </form>`;
+  openDialog(editing ? `编辑 Key · ${data.name}` : "新建客户端 Key", html);
+  const form = $("#key-form");
+  $("#key-cancel").addEventListener("click", closeDialog);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const list = (text) => {
+      const items = text.split(",").map((item) => item.trim()).filter(Boolean);
+      return items.length ? items : ["*"];
+    };
+    const quotaText = form.querySelector("[name=quota_credits]").value.trim();
+    let modelQuotas = {};
+    const quotasText = form.querySelector("[name=model_quotas]").value.trim();
+    if (quotasText) {
+      try { modelQuotas = JSON.parse(quotasText); }
+      catch (_err) { toast("按模型限额不是合法 JSON", "bad"); return; }
+    }
+    const payload = {
+      quota_credits: quotaText === "" ? null : Number(quotaText),
+      models: list(form.querySelector("[name=models]").value),
+      upstreams: list(form.querySelector("[name=upstreams]").value),
+      max_concurrency: Number(form.querySelector("[name=max_concurrency]").value || 0),
+      rate_limit_per_minute: Number(form.querySelector("[name=rate_limit_per_minute]").value || 0),
+      model_quotas: modelQuotas,
+      enabled: form.querySelector("[name=enabled]").checked,
+    };
+    try {
+      if (editing) {
+        await api("/admin/keys/" + encodeURIComponent(data.name), { method: "PATCH", body: JSON.stringify(payload) });
+        closeDialog();
+        toast(`已保存 Key ${data.name}`);
+        await loadAll();
+        render();
+      } else {
+        const name = form.querySelector("[name=name]").value.trim();
+        if (!name) { toast("名称不能为空", "bad"); return; }
+        const result = await api("/admin/keys", {
+          method: "POST", body: JSON.stringify(Object.assign({ name }, payload)),
+        });
+        closeDialog();
+        toast(`已创建 Key ${name}`);
+        await loadAll();
+        render();
+        showKeyReveal(name, result.key, "创建成功，请立即复制保存");
+      }
+    } catch (error) { handleError(error); }
+  });
+}
+
+function showKeyReveal(name, plainKey, subtitle) {
+  const html = `
+    <div class="banner warn">明文只显示这一次，关闭后无法再查看；丢了只能轮换。</div>
+    <div class="small muted">${esc(subtitle || "")}</div>
+    <div class="key-reveal mono" id="key-reveal-value">${esc(plainKey)}</div>
+    <div class="dialog-actions">
+      <button class="btn" type="button" id="key-reveal-copy">复制 Key</button>
+      <button class="btn primary" type="button" id="key-reveal-close">我已保存</button>
+    </div>`;
+  openDialog(`Key · ${name}`, html);
+  $("#key-reveal-close").addEventListener("click", closeDialog);
+  $("#key-reveal-copy").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(plainKey);
+      toast("已复制到剪贴板");
+    } catch (_err) {
+      const range = document.createRange();
+      range.selectNodeContents($("#key-reveal-value"));
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      toast("已选中，请按 Ctrl+C 复制");
+    }
+  });
+}
+
+/* ── 用量账本 ─────────────────────────────────────── */
+
+function usageTable(title, data) {
+  const rows = Object.entries(data || {})
+    .sort((a, b) => (b[1].used_credits || 0) - (a[1].used_credits || 0))
+    .map(([name, row]) => `
+      <tr>
+        <td><strong>${esc(name)}</strong></td>
+        <td class="right">${fmtInt(row.requests)}</td>
+        <td class="right">${fmtInt(row.errors)}</td>
+        <td class="right">${fmtInt(row.prompt_tokens)}</td>
+        <td class="right">${fmtInt(row.completion_tokens)}</td>
+        <td class="right">${fmtNum(row.used_credits)}</td>
+      </tr>`).join("");
+  return `
+    <div class="section-head"><div class="section-title">${title}</div></div>
+    <div class="card" style="padding:6px 10px">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>名称</th><th class="right">请求</th><th class="right">错误</th><th class="right">输入 tokens</th><th class="right">输出 tokens</th><th class="right">消耗 credits</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="6" class="empty">暂无记录</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function viewUsage() {
+  const usage = state.usage || { keys: {}, upstreams: {}, models: {} };
+  return `
+    <div class="banner">账本保存在 <span class="mono">${esc(state.config?.state_file || "state_file")}</span>，记录每把 Key、每个上游、每个模型的请求数、token 与消耗 credits。</div>
+    ${usageTable("按客户端 Key", usage.keys)}
+    ${usageTable("按上游", usage.upstreams)}
+    ${usageTable("按模型", usage.models)}`;
+}
+
+/* ── 模型列表 ─────────────────────────────────────── */
+
+function contextLabel(size) {
+  if (!size) return "—";
+  const n = Number(size);
+  if (!Number.isFinite(n) || n <= 0) return "—";
+  if (n >= 1000000 && n % 1000000 === 0) return (n / 1000000) + "M";
+  return Math.round(n / 1000) + "K";
+}
+
+function viewModels() {
+  const probe = state.probeResults || {};
+  const SOURCE_NAMES = { trae: "Trae", workbuddy: "WorkBuddy" };
+  const rows = state.models.map((model) => {
+    const labels = (model.source_labels && model.source_labels.length)
+      ? model.source_labels
+      : (model.owners || []).map((o) => SOURCE_NAMES[o] || o);
+    const pr = probe[model.id];
+    let probeCell = '<span class="muted">—</span>';
+    if (pr) {
+      probeCell = pr.ok
+        ? `<span class="badge ok">✓ ${fmtInt(pr.ms)} ms</span>`
+        : `<span class="badge bad">✗ 失败</span><div class="muted small">${esc((pr.error || "").slice(0, 80))}</div>`;
+    }
+    return `
+    <tr>
+      <td class="mono"><strong>${esc(model.id)}</strong> <span class="muted small">来源：${esc(labels.join(" / "))}</span></td>
+      <td class="mono muted">${esc(model.upstream_model || "—")}</td>
+      <td>${model.available ? '<span class="badge ok">可用</span>' : '<span class="badge gray">暂不可用</span>'}</td>
+      <td class="mono">${model.consumption_rate != null ? Number(model.consumption_rate).toFixed(2) + "x" : "—"}</td>
+      <td class="mono" title="${esc(model.context_window || "")} tokens">${esc(contextLabel(model.context_window))}</td>
+      <td>${probeCell}</td>
+    </tr>`;
+  }).join("");
+  const probed = Object.keys(probe).length;
+  const ctx = (state.config && state.config.pool && state.config.pool.context_window_override) || 0;
+  return `
+    <div class="section-head">
+      <div class="section-title">按上游分家的模型列表</div>
+      <div class="btn-row"><button class="btn primary" type="button" id="models-probe-btn">检测连通性</button></div>
+    </div>
+    ${(state.models || []).some((m) => m.stale) ? '<div class="banner">上游暂时没返回模型列表（例如账号被限流），下表显示的是上一次抓到的结果。</div>' : ""}
+    <div class="banner">同名模型已按上游<b>分家</b>：模型 ID 的前缀就是提供它的那一家（trae/ = trae2api-hub，workbuddy/ = workbuddy2api），模型名称后面也标了来源。请求带前缀 = 只走那一家、额度各花各的、失败不跨家转移；不带前缀的老模型名仍然可用（网关按额度自动选家）。要改回老样子，去「设置 → 池调度 → 模型命名空间」切 plain。</div>
+    <div class="banner">模型上下文长度：${ctx > 0 ? `全部统一为 <b>${esc(contextLabel(ctx))}</b>（${esc(fmtInt(ctx))} tokens，配置项 pool.context_window_override）` : "按上游各自声明"}。点「检测连通性」会逐个模型发一条最小请求（会真实消耗极少量额度），结果显示在本页最后一列${probed ? `（当前有 ${probed} 个结果）` : ""}。</div>
+    <div class="card" style="padding:6px 10px">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>模型 ID / 来源</th><th>上游模型名</th><th>状态</th><th>积分倍率</th><th>上下文</th><th>连通性</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="6" class="empty">暂无模型（上游可能还没连通）</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function bindModels() {
+  const btn = $("#models-probe-btn");
+  if (!btn) return;
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    btn.textContent = "检测中…（逐个模型发一条最小请求）";
+    try {
+      const res = await api("/admin/models/probe", { method: "POST" });
+      const map = {};
+      ((res && res.results) || []).forEach((item) => { map[item.id] = item; });
+      state.probeResults = map;
+      toast(`连通性检测完成：${(res && res.ok) || 0}/${(res && res.total) || 0} 可用`, (res && res.ok > 0) ? "ok" : "bad");
+    } catch (error) {
+      handleError(error);
+    } finally {
+      btn.disabled = false;
+      render();
+    }
+  });
+}
+
+/* ── 设置 ─────────────────────────────────────────── */
+
+function viewSettings() {
+  const config = state.config || {};
+  const pool = config.pool || {};
+  const limits = config.limits || {};
+  const notify = config.notify || {};
+  const webhook = notify.webhook || {};
+  const feishu = notify.feishu || {};
+  const email = notify.email || {};
+  const poolStats = state.poolStats || { connections: {}, idle: 0 };
+  const conns = poolStats.connections || {};
+
+  const strategyOptions = ["quota_first", "weighted", "round_robin", "priority"].map((value) =>
+    `<option value="${value}" ${pool.strategy === value ? "selected" : ""}>${value}</option>`).join("");
+
+  const modelMatchOptions = ["strict", "loose"].map((value) =>
+    `<option value="${value}" ${(pool.model_match || "strict") === value ? "selected" : ""}>${value === "strict" ? "strict（上游没声明的模型直接拒绝）" : "loose（上游没声明也照样转发）"}</option>`).join("");
+
+  const modelNamespaceOptions = ["prefix", "plain"].map((value) =>
+    `<option value="${value}" ${(pool.model_namespace || "prefix") === value ? "selected" : ""}>${value === "prefix" ? "prefix（trae/模型名，同名模型分家）" : "plain（裸名，老客户端不受影响）"}</option>`).join("");
+
+  return `
+    <div class="section-head"><div class="section-title">池调度与限额</div></div>
+    <div class="card">
+      <form id="pool-form" class="form-grid">
+        <div class="field"><label>调度策略</label><select class="input" name="strategy">${strategyOptions}</select></div>
+        <div class="field"><label>模型匹配</label><select class="input" name="model_match">${modelMatchOptions}</select></div>
+        <div class="field"><label>模型命名空间</label><select class="input" name="model_namespace">${modelNamespaceOptions}</select></div>
+        <div class="field"><label>失败转移尝试次数</label><input class="input" name="failover_attempts" type="number" min="1" step="1" value="${esc(pool.failover_attempts)}"></div>
+        <div class="field"><label>额度刷新间隔（秒）</label><input class="input" name="refresh_seconds" type="number" min="0" step="1" value="${esc(pool.refresh_seconds)}"></div>
+        <div class="field"><label>模型列表刷新间隔（秒）</label><input class="input" name="models_refresh_seconds" type="number" min="0" step="1" value="${esc(pool.models_refresh_seconds)}"></div>
+        <div class="field"><label>告警阈值（剩余占比，0~1）</label><input class="input" name="quota_warn_ratio" type="number" min="0" max="1" step="0.05" value="${esc(pool.quota_warn_ratio)}"></div>
+        <div class="field"><label>上游低额度阈值（credits）</label><input class="input" name="upstream_low_credits" type="number" min="0" step="any" value="${esc(pool.upstream_low_credits)}"></div>
+        <div class="field"><label>熔断阈值（连续失败次数）</label><input class="input" name="breaker_threshold" type="number" min="0" step="1" value="${esc(pool.breaker_threshold)}"></div>
+        <div class="field"><label>熔断冷却（秒）</label><input class="input" name="breaker_cooldown" type="number" min="0" step="1" value="${esc(pool.breaker_cooldown)}"></div>
+        <div class="field"><label>全局最大并发</label><input class="input" name="max_concurrency" type="number" min="0" step="1" value="${esc(limits.max_concurrency)}"></div>
+        <div class="field"><label>并发排队超时（秒）</label><input class="input" name="queue_timeout" type="number" min="0" step="any" value="${esc(limits.queue_timeout)}"></div>
+        <div class="field span-2"><label>池价目表（JSON，每千 token 折多少 credits）</label>
+          <textarea class="input mono" name="pricing" rows="3">${esc(pool.pricing && Object.keys(pool.pricing).length ? JSON.stringify(pool.pricing, null, 2) : "")}</textarea>
+        </div>
+        <div class="field span-2"><label>其他</label>
+          <div class="check-row"><label><input type="checkbox" name="prefer_native" ${pool.prefer_native ? "checked" : ""}> 优先使用原生协议的上游</label></div>
+        </div>
+        <div class="dialog-actions span-2"><button class="btn primary" type="submit">保存池设置</button></div>
+      </form>
+    </div>
+
+    <div class="section-head"><div class="section-title">额度告警通知</div></div>
+    <div class="card">
+      <form id="notify-form" class="form-grid">
+        <div class="field"><label>去抖间隔（秒，同一告警多久内不重复发）</label><input class="input" name="min_interval" type="number" min="0" step="1" value="${esc(notify.min_interval)}"></div>
+        <div class="field"><label>请求超时（秒）</label><input class="input" name="timeout" type="number" min="1" step="1" value="${esc(notify.timeout)}"></div>
+        <div class="field span-2"><label>Webhook 地址（留空 = 不启用）</label><input class="input" name="webhook_url" value="${esc(webhook.url || "")}" placeholder="https://example.com/hook"></div>
+        <div class="field span-2"><label>Webhook 自定义请求头（JSON，可留空）</label><textarea class="input mono" name="webhook_headers" rows="2">${esc(webhook.headers && Object.keys(webhook.headers).length ? JSON.stringify(webhook.headers) : "")}</textarea></div>
+        <div class="field span-2"><label>飞书机器人 Webhook 地址（留空 = 不启用）</label><input class="input" name="feishu_url" value="${esc(feishu.url || "")}" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..."></div>
+        <div class="field"><label>SMTP 主机</label><input class="input" name="email_host" value="${esc(email.host || "")}"></div>
+        <div class="field"><label>SMTP 端口</label><input class="input" name="email_port" type="number" min="1" step="1" value="${esc(email.port || 465)}"></div>
+        <div class="field"><label>SMTP 用户名</label><input class="input" name="email_username" value="${esc(email.username || "")}"></div>
+        <div class="field"><label>SMTP 密码</label><input class="input" name="email_password" type="password" autocomplete="new-password" placeholder="${email.password_set ? "已配置，留空不修改" : "未配置"}"></div>
+        <div class="field"><label>发件人</label><input class="input" name="email_from" value="${esc(email.from || "")}"></div>
+        <div class="field"><label>收件人（逗号分隔）</label><input class="input" name="email_to" value="${esc((email.to || []).join(", "))}"></div>
+        <div class="field span-2"><label>加密方式</label>
+          <div class="check-row">
+            <label><input type="checkbox" name="email_ssl" ${email.ssl ? "checked" : ""}> SSL</label>
+            <label><input type="checkbox" name="email_starttls" ${email.starttls ? "checked" : ""}> STARTTLS</label>
+          </div>
+        </div>
+        <div class="dialog-actions span-2">
+          <button class="btn" type="button" id="notify-test-btn">发送测试通知</button>
+          <button class="btn primary" type="submit">保存通知设置</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="section-head"><div class="section-title">运行状态</div></div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="kv">
+          <div><div class="k">监听地址</div><div class="v mono">${esc(config.listen?.host || "")}:${esc(config.listen?.port || "")}</div></div>
+          <div><div class="k">状态文件</div><div class="v mono small">${esc(config.state_file || "未配置")}</div></div>
+          <div><div class="k">管理口令来源</div><div class="v">${esc(config.admin?.source || "—")}</div></div>
+        </div>
+        <div class="btn-row" style="margin-top:14px">
+          <button class="btn" type="button" id="reload-config-btn">重新加载配置文件</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="kv">
+          <div><div class="k">连接创建</div><div class="v">${fmtInt(conns.created)}</div></div>
+          <div><div class="k">连接复用</div><div class="v">${fmtInt(conns.reused)}</div></div>
+          <div><div class="k">空闲连接</div><div class="v">${fmtInt(poolStats.idle)}</div></div>
+          <div><div class="k">连接丢弃</div><div class="v">${fmtInt(conns.discarded)}</div></div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function bindSettings() {
+  const poolForm = $("#pool-form");
+  poolForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    let pricing = {};
+    const pricingText = poolForm.querySelector("[name=pricing]").value.trim();
+    if (pricingText) {
+      try { pricing = JSON.parse(pricingText); }
+      catch (_err) { toast("价目表不是合法 JSON", "bad"); return; }
+    }
+    const payload = {
+      strategy: poolForm.querySelector("[name=strategy]").value,
+      model_match: poolForm.querySelector("[name=model_match]").value,
+      model_namespace: poolForm.querySelector("[name=model_namespace]").value,
+      failover_attempts: Number(poolForm.querySelector("[name=failover_attempts]").value || 1),
+      refresh_seconds: Number(poolForm.querySelector("[name=refresh_seconds]").value || 0),
+      models_refresh_seconds: Number(poolForm.querySelector("[name=models_refresh_seconds]").value || 0),
+      quota_warn_ratio: Number(poolForm.querySelector("[name=quota_warn_ratio]").value || 0),
+      upstream_low_credits: Number(poolForm.querySelector("[name=upstream_low_credits]").value || 0),
+      breaker_threshold: Number(poolForm.querySelector("[name=breaker_threshold]").value || 0),
+      breaker_cooldown: Number(poolForm.querySelector("[name=breaker_cooldown]").value || 0),
+      prefer_native: poolForm.querySelector("[name=prefer_native]").checked,
+      pricing,
+      limits: {
+        max_concurrency: Number(poolForm.querySelector("[name=max_concurrency]").value || 0),
+        queue_timeout: Number(poolForm.querySelector("[name=queue_timeout]").value || 0),
+      },
+    };
+    try {
+      await api("/admin/pool", { method: "PATCH", body: JSON.stringify(payload) });
+      toast("池设置已保存并生效");
+      await loadAll();
+      render();
+    } catch (error) { handleError(error); }
+  });
+
+  const notifyForm = $("#notify-form");
+  notifyForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    let headers = {};
+    const headersText = notifyForm.querySelector("[name=webhook_headers]").value.trim();
+    if (headersText) {
+      try { headers = JSON.parse(headersText); }
+      catch (_err) { toast("Webhook 请求头不是合法 JSON", "bad"); return; }
+    }
+    const toList = notifyForm.querySelector("[name=email_to]").value
+      .split(",").map((item) => item.trim()).filter(Boolean);
+    const emailPayload = {
+      host: notifyForm.querySelector("[name=email_host]").value.trim(),
+      port: Number(notifyForm.querySelector("[name=email_port]").value || 25),
+      username: notifyForm.querySelector("[name=email_username]").value.trim(),
+      from: notifyForm.querySelector("[name=email_from]").value.trim(),
+      to: toList,
+      ssl: notifyForm.querySelector("[name=email_ssl]").checked,
+      starttls: notifyForm.querySelector("[name=email_starttls]").checked,
+    };
+    const password = notifyForm.querySelector("[name=email_password]").value;
+    if (password) emailPayload.password = password;
+    const payload = {
+      min_interval: Number(notifyForm.querySelector("[name=min_interval]").value || 0),
+      timeout: Number(notifyForm.querySelector("[name=timeout]").value || 10),
+      webhook: { url: notifyForm.querySelector("[name=webhook_url]").value.trim(), headers },
+      feishu: { url: notifyForm.querySelector("[name=feishu_url]").value.trim() },
+      email: emailPayload,
+    };
+    try {
+      await api("/admin/notify", { method: "PATCH", body: JSON.stringify(payload) });
+      toast("通知设置已保存");
+      await loadAll();
+      render();
+    } catch (error) { handleError(error); }
+  });
+
+  $("#notify-test-btn").addEventListener("click", async () => {
+    try {
+      const result = await api("/admin/notify/test", { method: "POST", body: "{}" });
+      const lines = (result.results || []).map((item) =>
+        `${item.channel}：${item.ok ? "成功" : "失败" + (item.error ? "（" + item.error + "）" : "")}`).join("\n");
+      openDialog("测试通知结果", `<div class="key-reveal">${esc(lines || "没有渠道")}</div>
+        <div class="dialog-actions"><button class="btn primary" type="button" id="notify-result-close">知道了</button></div>`);
+      $("#notify-result-close").addEventListener("click", closeDialog);
+    } catch (error) { handleError(error); }
+  });
+
+  $("#reload-config-btn").addEventListener("click", async () => {
+    try {
+      const result = await api("/admin/reload", { method: "POST", body: "{}" });
+      toast(result.reloaded ? "配置已重新加载" : "重载失败，请查看网关日志", result.reloaded ? "ok" : "bad");
+      await loadAll();
+      render();
+    } catch (error) { handleError(error); }
+  });
+}
+
+/* ── 对话框 ───────────────────────────────────────── */
+
+const dialog = $("#dialog");
+function openDialog(title, html) {
+  $("#dialog-title").textContent = title;
+  $("#dialog-body").innerHTML = html;
+  if (dialog.open) dialog.close();
+  dialog.showModal();
+}
+function closeDialog() {
+  if (dialog.open) dialog.close();
+}
+$("#dialog-close").addEventListener("click", closeDialog);
+dialog.addEventListener("click", (event) => {
+  if (event.target === dialog) closeDialog();
+});
+
+/* ── 启动 ─────────────────────────────────────────── */
+
+async function boot() {
+  await loadAuthState();
+  if (state.token) {
+    try {
+      await enterApp(state.token);
+      state.timer = setInterval(async () => {
+        if (!state.token) return;
+        if (!["overview", "usage", "models", "checkin", "guard"].includes(state.page)) return;
+        if (document.querySelector("dialog[open]")) return;
+        try { await loadAll(); render(); } catch (_err) { /* 静默失败，下次再试 */ }
+      }, 12000);
+      return;
+    } catch (_error) {
+      localStorage.removeItem("poolgate_admin_token");
+      state.token = "";
+    }
+  }
+  showLogin();
+}
+
+boot();
+</script>
+</body>
+</html>
